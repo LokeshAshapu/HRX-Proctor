@@ -1,0 +1,785 @@
+import { Request, Response, NextFunction } from 'express';
+import { AttemptStatus } from '../models/Attempt';
+import { AssignmentStatus } from '../models/Assignment';
+import { googleDriveService } from '../services/googleDriveService';
+import { AuthRequest } from '../middleware/authMiddleware';
+import { getIO, markAttemptAsSubmitted, isAttemptMarkedSubmitted } from '../sockets/proctorSocket';
+import { emailService } from '../services/emailService';
+import prisma, { withMongoId } from '../lib/prisma';
+
+export const startAttempt = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const examId = String(req.params.examId);
+    const candidateId = req.user?.userId;
+    if (!candidateId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    const user = await prisma.user.findUnique({ where: { id: candidateId } });
+    if (!user || user.status !== 'APPROVED') {
+      return res.status(403).json({ success: false, message: 'Your account is pending Admin approval. Please wait.' });
+    }
+
+    const assignment = await prisma.assignment.findFirst({ where: { examId, candidateId } });
+    if (!assignment) {
+      return res.status(403).json({ success: false, message: 'Valid assignment not found' });
+    }
+    
+    const exam = await prisma.exam.findUnique({ where: { id: examId } });
+    if (!exam || exam.status !== 'PUBLISHED') {
+      return res.status(404).json({ success: false, message: 'Exam not found or not published' });
+    }
+
+    const now = new Date();
+    if (exam.startAt && now < exam.startAt) {
+      return res.status(403).json({ success: false, message: 'Exam has not started yet' });
+    }
+    if (exam.endAt && now > exam.endAt) {
+      return res.status(403).json({ success: false, message: 'Exam has ended' });
+    }
+
+    const attempts = await prisma.attempt.findMany({
+      where: { OR: [{ assignmentId: assignment.id }, { candidateId, examId }] },
+      orderBy: { createdAt: 'desc' }
+    });
+    let allowedAttempts = Math.max(1, assignment.allowedAttempts || 1);
+
+    if (assignment.status === AssignmentStatus.PENDING && attempts.length >= allowedAttempts) {
+      allowedAttempts = attempts.length + 1;
+      await prisma.assignment.update({ where: { id: assignment.id }, data: { allowedAttempts } });
+    }
+
+    if (attempts.length >= allowedAttempts && (assignment.status === AssignmentStatus.COMPLETED || assignment.status === AssignmentStatus.EXPIRED)) {
+      return res.status(403).json({ success: false, message: 'Assignment is completed or expired' });
+    }
+
+    const activeAttempt = attempts.find(att => 
+      [AttemptStatus.IN_PROGRESS, AttemptStatus.PAUSED].includes(att.status as any) &&
+      !att.submittedAt &&
+      (!att.expiresAt || now < att.expiresAt)
+    );
+    if (activeAttempt) {
+      return res.status(200).json({ 
+        success: true, 
+        message: 'Resuming existing active session.', 
+        attempt: withMongoId(activeAttempt),
+        isResume: true 
+      });
+    }
+
+    if (attempts.length >= allowedAttempts) {
+      const target = attempts[0];
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Attempt limit reached. You have already completed all allowed attempts for this examination.',
+        isCompleted: true,
+        attemptId: target?.id || null
+      });
+    }
+
+    const attempt = await prisma.attempt.create({
+      data: {
+        examId,
+        candidateId,
+        assignmentId: assignment.id,
+        examVersion: exam.version,
+        startedAt: now,
+        durationSeconds: exam.duration * 60,
+        expiresAt: new Date(now.getTime() + exam.duration * 60 * 1000),
+        status: AttemptStatus.IN_PROGRESS
+      }
+    });
+
+    await prisma.assignment.update({ where: { id: assignment.id }, data: { status: AssignmentStatus.ACTIVE } });
+
+    emailService.dispatch(
+      prisma.user.findUnique({ where: { id: candidateId }, select: { name: true, email: true } }).then((cand) => {
+        if (cand?.email) {
+          return emailService.sendAttemptStartedEmail({ name: cand.name, email: cand.email }, exam.title);
+        }
+      })
+    );
+
+    res.status(201).json({ success: true, attempt: withMongoId(attempt) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getAttempt = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const attemptId = String(req.params.attemptId);
+    const candidateId = req.user?.userId;
+    if (!candidateId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    const attempt = await prisma.attempt.findFirst({ where: { id: attemptId, candidateId } });
+    if (!attempt) return res.status(404).json({ success: false, message: 'Attempt not found' });
+
+    const [exam, questions, answers] = await Promise.all([
+      prisma.exam.findUnique({ where: { id: attempt.examId } }),
+      prisma.question.findMany({
+        where: { examId: attempt.examId },
+        select: {
+          id: true, examId: true, questionBankId: true, type: true, text: true,
+          imageUrl: true, options: true, marks: true, negativeMarks: true,
+          category: true, topic: true, difficulty: true, explanation: true,
+          status: true, createdAt: true, updatedAt: true
+        }
+      }),
+      prisma.answer.findMany({ where: { attemptId } })
+    ]);
+
+    if (!exam) return res.status(404).json({ success: false, message: 'Exam not found' });
+
+    res.status(200).json({
+      success: true,
+      attempt: withMongoId(attempt),
+      exam: withMongoId(exam),
+      questions: withMongoId(questions),
+      answers: withMongoId(answers)
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const saveAnswer = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const attemptId = String(req.params.attemptId);
+    const { questionId, answerValue, isMarkedForReview } = req.body;
+    const candidateId = req.user?.userId;
+    if (!candidateId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    const attempt = await prisma.attempt.findFirst({ where: { id: attemptId, candidateId } });
+    if (!attempt) {
+      return res.status(404).json({ success: false, message: 'Attempt not found' });
+    }
+    
+    if (attempt.status !== AttemptStatus.IN_PROGRESS) {
+      return res.status(403).json({ success: false, message: `Cannot save answer. Status is ${attempt.status}` });
+    }
+
+    // Strict Backend Timer Check
+    const now = new Date();
+    if (attempt.expiresAt && now > attempt.expiresAt) {
+      if (attempt.status === AttemptStatus.IN_PROGRESS || attempt.status === AttemptStatus.PAUSED) {
+        await prisma.attempt.update({
+          where: { id: attempt.id },
+          data: { status: AttemptStatus.AUTO_SUBMITTED, submittedAt: now }
+        });
+
+        await prisma.assignment.updateMany({
+          where: { id: attempt.assignmentId },
+          data: { status: AssignmentStatus.COMPLETED }
+        });
+
+        await evaluateAttempt(attemptId, candidateId);
+      }
+      return res.status(200).json({ success: true, message: 'Exam time expired. Attempt auto-submitted.' });
+    }
+
+    // SEC-21: Verify question belongs to the exam
+    const question = await prisma.question.findFirst({ where: { id: questionId, examId: attempt.examId } });
+    if (!question) {
+      return res.status(400).json({ success: false, message: 'Invalid question for this exam' });
+    }
+
+    await prisma.answer.upsert({
+      where: { attemptId_questionId: { attemptId, questionId } },
+      update: {
+        selectedAnswer: answerValue ?? null,
+        savedAt: now,
+        ...(isMarkedForReview !== undefined ? { isMarkedForReview: Boolean(isMarkedForReview) } : {})
+      },
+      create: {
+        attemptId,
+        questionId,
+        selectedAnswer: answerValue ?? null,
+        isMarkedForReview: Boolean(isMarkedForReview),
+        savedAt: now
+      }
+    });
+
+    res.status(200).json({ success: true, message: 'Answer saved' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const submitAttempt = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const attemptId = String(req.params.attemptId);
+    const candidateId = req.user?.userId;
+    if (!candidateId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+    if (attemptId) {
+      markAttemptAsSubmitted(attemptId, String(candidateId));
+    }
+
+    const attempt = await prisma.attempt.findFirst({ where: { id: attemptId, candidateId } });
+    if (!attempt) {
+      return res.status(404).json({ success: false, message: 'Attempt not found' });
+    }
+
+    const { isTermination, status: requestedStatus, reason } = req.body || {};
+
+    if (attempt.status === AttemptStatus.SUBMITTED || attempt.status === AttemptStatus.AUTO_SUBMITTED || attempt.status === AttemptStatus.TERMINATED) {
+      return res.status(200).json({ success: true, message: 'Exam already finalized and submitted' });
+    }
+
+    if (![AttemptStatus.IN_PROGRESS, AttemptStatus.PAUSED].includes(attempt.status as any)) {
+       return res.status(403).json({ success: false, message: 'Attempt already finalized' });
+    }
+
+    const now = new Date();
+    const isTimerExpired = Boolean(attempt.expiresAt && now > attempt.expiresAt);
+    const finalStatus = (isTermination || requestedStatus === 'TERMINATED')
+      ? AttemptStatus.TERMINATED
+      : (isTimerExpired ? AttemptStatus.AUTO_SUBMITTED : AttemptStatus.SUBMITTED);
+
+    const updatedAttempt = await prisma.attempt.update({
+      where: { id: attemptId },
+      data: { status: finalStatus, submittedAt: now }
+    });
+
+    await prisma.assignment.updateMany({
+      where: { examId: attempt.examId, candidateId },
+      data: { status: AssignmentStatus.COMPLETED }
+    });
+
+    await evaluateAttempt(attemptId, candidateId);
+
+    const refreshedAttempt = await prisma.attempt.findUnique({ where: { id: attemptId } }) || updatedAttempt;
+
+    try {
+      const io = getIO();
+      if (io) {
+        const payload = {
+          attemptId: refreshedAttempt.id,
+          candidateId: candidateId.toString(),
+          examId: refreshedAttempt.examId,
+          status: refreshedAttempt.status,
+          submittedAt: now,
+          score: refreshedAttempt.score,
+          percentage: refreshedAttempt.percentage,
+          resultStatus: refreshedAttempt.resultStatus || 'PENDING',
+          reason: reason || (isTermination ? 'Terminated due to prohibited device infractions' : 'Exam finalized and submitted')
+        };
+        io.to('proctors').emit('attempt:status_change', payload);
+        io.emit('attempt:status_change', payload);
+        io.to('proctors').emit('candidate:status_update', {
+          candidateId: candidateId.toString(),
+          status: 'SUBMITTED',
+          attemptId: refreshedAttempt.id
+        });
+      }
+    } catch (sErr) {}
+
+    res.status(200).json({ 
+      success: true, 
+      message: refreshedAttempt.status === AttemptStatus.TERMINATED
+        ? 'Exam terminated due to violation policy'
+        : (isTimerExpired ? 'Exam timer completed. Exam automatically submitted.' : 'Exam submitted successfully')
+    });
+
+    emailService.dispatch(
+      Promise.all([
+        prisma.user.findUnique({ where: { id: candidateId }, select: { name: true, email: true } }),
+        prisma.exam.findUnique({ where: { id: attempt.examId }, select: { title: true } }),
+        prisma.result.findFirst({ where: { attemptId } }),
+      ]).then(([cand, ex, resDoc]) => {
+        if (cand?.email) {
+          return emailService.sendAttemptSubmittedEmail(
+            { name: cand.name, email: cand.email },
+            ex?.title || 'Exam',
+            {
+              obtainedMarks: resDoc?.obtainedMarks ?? 0,
+              totalMarks: resDoc?.totalMarks ?? 0,
+              percentage: resDoc?.percentage ?? 0,
+              pass: Boolean(resDoc?.pass),
+              status: resDoc?.status || refreshedAttempt.status,
+            }
+          );
+        }
+      })
+    );
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Helper to clean and normalize strings for matching
+function cleanAnswerValue(val: any): string {
+  if (val === null || val === undefined) return '';
+  let str = String(val).trim().toLowerCase();
+  // Strip outer quotes
+  str = str.replace(/^["']|["']$/g, '');
+  // Strip latex markers like $, \
+  str = str.replace(/\$/g, '').replace(/\\/g, '');
+  // Collapse whitespace
+  str = str.replace(/\s+/g, ' ').trim();
+  return str;
+}
+
+// Extract canonical representation tokens from an option or answer
+function extractTokens(val: any): string[] {
+  const cleaned = cleanAnswerValue(val);
+  if (!cleaned) return [];
+  const tokens = new Set<string>([cleaned]);
+
+  // If formatted like "(B) 800" or "B) 800" or "B. 800" or "B - 800"
+  const prefixMatch = cleaned.match(/^\(?([a-z0-9])\)?[.\s\-:]+(.*)$/);
+  if (prefixMatch) {
+    tokens.add(prefixMatch[1]); // option letter e.g. "b"
+    const rest = cleanAnswerValue(prefixMatch[2]);
+    if (rest) tokens.add(rest); // option content e.g. "800"
+  }
+
+  return Array.from(tokens);
+}
+
+// Compare candidate answer with correct answer considering option structure
+function isSingleAnswerMatch(q: any, candidateVal: any, correctVal: any): boolean {
+  if (candidateVal === null || candidateVal === undefined) return false;
+  if (correctVal === null || correctVal === undefined) return false;
+
+  const candidateTokens = extractTokens(candidateVal);
+  const correctTokens = extractTokens(correctVal);
+
+  // 1. Direct token overlap (e.g. "800" === "800", or "b" === "b", or "true" === "true")
+  for (const cToken of candidateTokens) {
+    for (const corrToken of correctTokens) {
+      if (cToken === corrToken) return true;
+    }
+  }
+
+  // 2. Check if both refer to the same option in q.options
+  if (Array.isArray(q.options) && q.options.length > 0) {
+    for (let idx = 0; idx < q.options.length; idx++) {
+      const opt = q.options[idx];
+      const optLetter = String.fromCharCode(97 + idx); // 'a', 'b', 'c', 'd'
+
+      const optTokens = new Set<string>([
+        optLetter
+      ]);
+
+      if (typeof opt === 'string' || typeof opt === 'number') {
+        extractTokens(opt).forEach(t => optTokens.add(t));
+      } else if (typeof opt === 'object' && opt !== null) {
+        if (opt.id) extractTokens(opt.id).forEach(t => optTokens.add(t));
+        if (opt.text) extractTokens(opt.text).forEach(t => optTokens.add(t));
+        if (opt.value) extractTokens(opt.value).forEach(t => optTokens.add(t));
+        if (opt.title) extractTokens(opt.title).forEach(t => optTokens.add(t));
+      }
+
+      // Check if correctVal points to this option
+      const correctMatchesThisOpt = correctTokens.some(t => optTokens.has(t));
+      // Check if candidateVal points to this option
+      const candidateMatchesThisOpt = candidateTokens.some(t => optTokens.has(t));
+
+      if (correctMatchesThisOpt && candidateMatchesThisOpt) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+// Check answer correctness supporting single-choice, multiple-choice, and array values
+function checkAnswerCorrectness(q: any, candidateAns: any): boolean {
+  if (candidateAns === null || candidateAns === undefined) return false;
+
+  const correct = q.correctAnswer;
+  if (correct === null || correct === undefined) return false;
+
+  // Multiple choice (array of correct answers)
+  if (Array.isArray(correct)) {
+    const candidateList = Array.isArray(candidateAns) ? candidateAns : [candidateAns];
+    if (candidateList.length !== correct.length) return false;
+
+    // Every correct answer must match a candidate selection
+    const allCorrectMatched = correct.every(corrItem =>
+      candidateList.some(candItem => isSingleAnswerMatch(q, candItem, corrItem))
+    );
+    // Every candidate selection must match a correct answer
+    const allCandidateValid = candidateList.every(candItem =>
+      correct.some(corrItem => isSingleAnswerMatch(q, candItem, corrItem))
+    );
+
+    return allCorrectMatched && allCandidateValid;
+  }
+
+  // Single choice, but candidate passed an array of 1
+  if (Array.isArray(candidateAns)) {
+    if (candidateAns.length !== 1) return false;
+    return isSingleAnswerMatch(q, candidateAns[0], correct);
+  }
+
+  return isSingleAnswerMatch(q, candidateAns, correct);
+}
+
+export const evaluateAttempt = async (attemptId: string, candidateId: string) => {
+    const attempt = await prisma.attempt.findFirst({ where: { id: attemptId, candidateId } });
+    if (!attempt) return null;
+    const [questions, answers, violations] = await Promise.all([
+      prisma.question.findMany({ where: { examId: attempt.examId } }),
+      prisma.answer.findMany({ where: { attemptId } }),
+      prisma.violationEvent.findMany({ where: { attemptId } }),
+    ]);
+
+    let correct = 0;
+    let wrong = 0;
+    let obtainedMarks = 0;
+    let totalMarks = 0;
+
+    for (const q of questions) {
+      const qMarks = Number(q.marks) || 1;
+      const qNegative = Number(q.negativeMarks) || 0;
+      totalMarks += qMarks;
+
+      const ans = answers.find(a => a.questionId === q.id);
+      const hasAnswer = ans && ans.selectedAnswer !== undefined && ans.selectedAnswer !== null && ans.selectedAnswer !== '';
+
+      if (hasAnswer) {
+        const isCorrect = checkAnswerCorrectness(q, ans.selectedAnswer);
+
+        if (isCorrect) {
+          correct++;
+          obtainedMarks += qMarks;
+        } else {
+          wrong++;
+          obtainedMarks -= qNegative;
+        }
+
+        await prisma.answer.update({
+          where: { id: ans.id },
+          data: { isCorrect, marksAwarded: isCorrect ? qMarks : -qNegative }
+        });
+      }
+    }
+
+    const attempted = answers.filter(a => a.selectedAnswer !== undefined && a.selectedAnswer !== null && a.selectedAnswer !== '').length;
+    const unanswered = Math.max(0, questions.length - attempted);
+    obtainedMarks = Math.max(0, obtainedMarks);
+    const percentage = totalMarks > 0 ? (obtainedMarks / totalMarks) * 100 : 0;
+    const roundedPercentage = Math.round(percentage * 100) / 100;
+    const pass = percentage >= 50;
+
+    let timeTaken = 0;
+    if (attempt.submittedAt && attempt.startedAt) {
+      timeTaken = Math.max(0, Math.floor((attempt.submittedAt.getTime() - attempt.startedAt.getTime()) / 1000));
+    } else if (attempt.startedAt) {
+      timeTaken = Math.max(0, Math.floor((Date.now() - attempt.startedAt.getTime()) / 1000));
+    }
+
+    const riskScore = violations.reduce((acc, v) => acc + (v.severity === 'CRITICAL' ? 50 : v.severity === 'HIGH' ? 25 : 10), 0);
+
+    const existingResult = await prisma.result.findFirst({ where: { attemptId } });
+    const resultPayload = {
+      totalQuestions: questions.length,
+      attempted,
+      correct,
+      wrong,
+      unanswered,
+      totalMarks,
+      obtainedMarks,
+      percentage: roundedPercentage,
+      pass,
+      timeTaken,
+      riskScore: Math.min(riskScore, 100),
+      violations: violations.length
+    };
+    let result = existingResult
+      ? await prisma.result.update({ where: { id: existingResult.id }, data: resultPayload })
+      : await prisma.result.create({
+          data: { attemptId, candidateId, examId: attempt.examId, ...resultPayload }
+        });
+
+    await prisma.attempt.update({
+      where: { id: attempt.id },
+      data: { score: obtainedMarks, percentage: roundedPercentage, resultStatus: pass ? 'PASS' : 'FAIL' }
+    });
+
+    try {
+      const [candidate, exam] = await Promise.all([
+        prisma.user.findUnique({ where: { id: candidateId } }),
+        prisma.exam.findUnique({ where: { id: attempt.examId } }),
+      ]);
+      const driveUpload = await googleDriveService.uploadExamSubmission(
+        { id: candidateId, name: candidate?.name || 'Candidate', email: candidate?.email },
+        { id: attempt.examId, title: exam?.title || 'Exam', duration: exam?.duration, totalMarks },
+        withMongoId(questions),
+        withMongoId(answers),
+        withMongoId(result),
+        withMongoId(violations)
+      );
+
+      const driveFolderUrl = `https://drive.google.com/drive/folders/1P_3yKzFloiMrF8Pe1XFl9Lh-nqvPTit1?usp=sharing`;
+      result = await prisma.result.update({
+        where: { id: result.id },
+        data: {
+          driveReportUrl: driveUpload.htmlResult.webViewLink,
+          driveJsonUrl: driveUpload.jsonResult.webViewLink,
+          driveFolderUrl
+        }
+      });
+
+      await prisma.attempt.update({
+        where: { id: attempt.id },
+        data: { driveReportUrl: driveUpload.htmlResult.webViewLink, driveFolderUrl }
+      });
+    } catch (driveErr) {
+      console.warn('[GoogleDrive] Syncing exam answers report error:', driveErr);
+    }
+
+    return withMongoId(result);
+};
+
+export const recordViolation = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const attemptId = String(req.params.attemptId);
+    const { type, severity, source, description, screenshot } = req.body;
+    const candidateId = req.user?.userId || (req.user as any)?.id || req.body?.candidateId;
+
+    let attempt = candidateId ? await prisma.attempt.findFirst({ where: { id: attemptId, candidateId } }) : null;
+    if (!attempt) {
+      attempt = await prisma.attempt.findUnique({ where: { id: attemptId } });
+    }
+    if (!attempt) {
+      return res.status(404).json({ success: false, message: 'Attempt not found' });
+    }
+    const finalCandidateId = String(candidateId || attempt.candidateId);
+
+    if (
+      isAttemptMarkedSubmitted(attemptId, finalCandidateId) ||
+      ['SUBMITTED', 'AUTO_SUBMITTED', 'FORCE_SUBMITTED', 'COMPLETED', 'TERMINATED', 'INVALIDATED'].includes(attempt.status) || 
+      attempt.submittedAt
+    ) {
+      return res.status(200).json({ success: false, message: 'Exam attempt finalized. Violation detection is closed.' });
+    }
+
+    const shot = screenshot || req.body.image || req.body.snapshotImage || '';
+    const driveFolderUrl = `https://drive.google.com/drive/folders/1P_3yKzFloiMrF8Pe1XFl9Lh-nqvPTit1?usp=sharing`;
+
+    const recentDuplicate = await prisma.violationEvent.findFirst({
+      where: {
+        attemptId,
+        type: type || 'VIOLATION',
+        detectedAt: { gte: new Date(Date.now() - 3000) }
+      }
+    });
+    if (recentDuplicate) {
+      return res.status(200).json({ success: true, violation: withMongoId(recentDuplicate), deduplicated: true });
+    }
+
+    const violation = await prisma.violationEvent.create({
+      data: {
+        attemptId,
+        candidateId: finalCandidateId,
+        type: type || 'VIOLATION',
+        severity: severity || 'CRITICAL',
+        source: source || 'BROWSER',
+        detectedAt: new Date(),
+        actionTaken: req.body.actionTaken || 'LOG',
+        description: description || '',
+        screenshot: shot,
+        snapshotImage: shot,
+        hasScreenshot: Boolean(shot),
+        driveFolderUrl
+      }
+    });
+
+    emailService.dispatch(
+      Promise.all([
+        prisma.user.findUnique({ where: { id: finalCandidateId }, select: { name: true, email: true } }),
+        prisma.attempt.findUnique({ where: { id: attemptId }, select: { examId: true } }),
+      ]).then(async ([cand, att]) => {
+        if (!cand?.email) return;
+        const ex = att?.examId ? await prisma.exam.findUnique({ where: { id: att.examId }, select: { title: true } }) : null;
+        return emailService.sendViolationAlertEmail(
+          { name: cand.name, email: cand.email },
+          ex?.title || 'Exam',
+          {
+            type: violation.type,
+            severity: violation.severity,
+            description: violation.description || undefined,
+          }
+        );
+      })
+    );
+
+    try {
+      const io = getIO();
+      if (io) {
+        const populatedViolation = await prisma.violationEvent.findUnique({
+          where: { id: violation.id },
+          include: {
+            candidate: { select: { id: true, name: true, email: true } },
+            attempt: { include: { exam: { select: { id: true, title: true } } } }
+          }
+        });
+
+        io.to('proctors').emit('violation:alert', {
+          candidateId,
+          violation: populatedViolation ? withMongoId(populatedViolation) : withMongoId(violation)
+        });
+
+        if (shot) {
+          io.to('proctors').emit('evidence:snapshot_alert', {
+            candidateId,
+            attemptId,
+            type: type || 'VIOLATION',
+            severity: severity || 'CRITICAL',
+            description,
+            image: shot,
+            screenshot: shot
+          });
+        }
+      }
+    } catch (socketBroadcastErr) {
+      console.warn('[AttemptController] Real-time socket broadcast warning:', socketBroadcastErr);
+    }
+
+    if (shot) {
+      (async () => {
+        try {
+          const [candidate, exam] = await Promise.all([
+            prisma.user.findUnique({ where: { id: finalCandidateId } }),
+            prisma.exam.findUnique({ where: { id: attempt.examId } }),
+          ]);
+          const uploadRes = await googleDriveService.uploadViolationImage(
+            shot,
+            candidate?.name || 'Candidate',
+            exam?.title || 'Exam',
+            type || 'VIOLATION',
+            new Date()
+          );
+          if (uploadRes?.webViewLink) {
+            const updated = await prisma.violationEvent.update({
+              where: { id: violation.id },
+              data: { driveUrl: uploadRes.webViewLink },
+              include: {
+                candidate: { select: { id: true, name: true, email: true } },
+                attempt: { include: { exam: { select: { id: true, title: true } } } }
+              }
+            });
+
+            try {
+              const io = getIO();
+              if (io) {
+                io.to('proctors').emit('violation:updated', {
+                  violationId: violation.id,
+                  driveUrl: uploadRes.webViewLink,
+                  violation: withMongoId(updated)
+                });
+              }
+            } catch (sockErr) {}
+          }
+        } catch (uploadErr) {
+          console.warn('[GoogleDrive] Violation screenshot sync warning:', uploadErr);
+        }
+      })();
+    }
+
+    res.status(200).json({ success: true, violation: withMongoId(violation), driveFolderUrl });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const recordCandidateProof = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const attemptId = String(req.params.attemptId);
+    const { image, proofType } = req.body;
+    const candidateId = req.user?.userId;
+    if (!candidateId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    const attempt = await prisma.attempt.findFirst({ where: { id: attemptId, candidateId } });
+    if (!attempt) {
+      return res.status(404).json({ success: false, message: 'Attempt not found' });
+    }
+
+    const [candidate, exam] = await Promise.all([
+      prisma.user.findUnique({ where: { id: candidateId } }),
+      prisma.exam.findUnique({ where: { id: attempt.examId } }),
+    ]);
+    const driveFolderUrl = `https://drive.google.com/drive/folders/1P_3yKzFloiMrF8Pe1XFl9Lh-nqvPTit1?usp=sharing`;
+
+    let driveLink = driveFolderUrl;
+    if (image) {
+      try {
+        const uploadRes = await googleDriveService.uploadCandidateProof(
+          image,
+          { id: candidateId, name: candidate?.name || 'Candidate', email: candidate?.email },
+          exam?.title || 'Exam',
+          proofType || 'Identity_Verification'
+        );
+        if (uploadRes?.webViewLink) {
+          driveLink = uploadRes.webViewLink;
+        }
+      } catch (err) {
+        console.warn('[GoogleDrive] Candidate proof upload warning:', err);
+      }
+    }
+
+    await prisma.attempt.update({
+      where: { id: attempt.id },
+      data: { candidateProofUrl: driveLink, driveFolderUrl }
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Candidate proof linked to Google Drive successfully',
+      candidateProofUrl: driveLink,
+      driveFolderUrl
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const startAttemptTimer = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const attemptId = String(req.params.attemptId);
+    const candidateId = req.user?.userId;
+    if (!candidateId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    const attempt = await prisma.attempt.findFirst({ where: { id: attemptId, candidateId } });
+    if (!attempt) {
+      return res.status(404).json({ success: false, message: 'Attempt not found' });
+    }
+
+    if (attempt.status !== AttemptStatus.IN_PROGRESS) {
+      return res.status(400).json({ success: false, message: 'Attempt is not in progress' });
+    }
+
+    const exam = await prisma.exam.findUnique({ where: { id: attempt.examId } });
+    const durationMinutes = exam?.duration || 60;
+    const now = new Date();
+
+    const existingStarted = attempt.startedAt ? new Date(attempt.startedAt).getTime() : 0;
+    const isRecentlyStarted = !existingStarted || (now.getTime() - existingStarted < 10 * 60 * 1000);
+
+    let finalAttempt = attempt;
+    if (isRecentlyStarted) {
+      finalAttempt = await prisma.attempt.update({
+        where: { id: attempt.id },
+        data: {
+          startedAt: now,
+          expiresAt: new Date(now.getTime() + durationMinutes * 60 * 1000),
+          durationSeconds: durationMinutes * 60
+        }
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      startedAt: finalAttempt.startedAt,
+      expiresAt: finalAttempt.expiresAt,
+      durationSeconds: finalAttempt.durationSeconds || durationMinutes * 60
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+

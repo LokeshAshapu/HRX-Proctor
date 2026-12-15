@@ -1,0 +1,403 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  passwordHash    String
+  role            String    @default("CANDIDATE")
+  status          String    @default("PENDING_VERIFICATION")
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions          Session[]
+  assignments       Assignment[]
+  attempts          Attempt[]
+  results           Result[]
+  violations        ViolationEvent[]
+  evidence          Evidence[]
+  recordingSessions RecordingSession[]
+  auditLogs         AuditLog[]
+  resolvedTickets   SupportTicket[]
+
+  @@index([role])
+  @@index([role, createdAt])
+  @@index([role, status])
+}
+
+model Session {
+  id              String   @id @default(cuid())
+  userId          String
+  tokenIdentifier String   @unique
+  isValid         Boolean  @default(true)
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Exam {
+  id               String    @id @default(cuid())
+  title            String
+  description      String?
+  instructions     String?
+  duration         Int
+  startAt          DateTime?
+  endAt            DateTime?
+  attemptLimit     Int       @default(1)
+  scoringRules     Json      @default("{\"positiveMarks\":1,\"negativeMarks\":0}")
+  resultVisibility String    @default("HIDDEN")
+  proctoringConfig Json      @default("{\"cameraRequired\":false,\"screenShareRequired\":false,\"fullscreenRequired\":false,\"tabSwitchPolicy\":\"STRICT\",\"networkGracePeriod\":300,\"recordingRetentionPeriod\":30}")
+  status           String    @default("DRAFT")
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  questions         Question[]
+  assignments       Assignment[]
+  attempts          Attempt[]
+  results           Result[]
+  recordingSessions RecordingSession[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Question {
+  id             String   @id @default(cuid())
+  examId         String?
+  questionBankId String?
+  type           String
+  text           String
+  imageUrl       String?
+  options        Json     @default("[]")
+  correctAnswer  Json
+  marks          Float    @default(1)
+  negativeMarks  Float    @default(0)
+  category       String
+  topic          String?
+  difficulty     String   @default("MEDIUM")
+  explanation    String?
+  status         String   @default("ACTIVE")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  exam    Exam?    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  answers Answer[]
+
+  @@index([examId])
+  @@index([examId, createdAt])
+}
+
+model Assignment {
+  id              String   @id @default(cuid())
+  examId          String
+  candidateId     String
+  allowedAttempts Int      @default(1)
+  scheduledAt     DateTime @default(now())
+  status          String   @default("PENDING")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  exam      Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  candidate User      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  attempts  Attempt[]
+
+  @@index([candidateId, examId])
+  @@index([examId])
+  @@index([status])
+}
+
+model Attempt {
+  id                String    @id @default(cuid())
+  examId            String
+  candidateId       String
+  assignmentId      String
+  examVersion       Int       @default(1)
+  startedAt         DateTime  @default(now())
+  expiresAt         DateTime?
+  durationSeconds   Int?
+  submittedAt       DateTime?
+  status            String    @default("IN_PROGRESS")
+  score             Float?
+  percentage        Float?
+  resultStatus      String?
+  candidateProofUrl String?
+  driveReportUrl    String?
+  driveFolderUrl    String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  exam              Exam               @relation(fields: [examId], references: [id], onDelete: Cascade)
+  candidate         User               @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  assignment        Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  answers           Answer[]
+  results           Result[]
+  violations        ViolationEvent[]
+  evidence          Evidence[]
+  recordings        Recording[]
+  recordingSessions RecordingSession[]
+  recordingChunks   RecordingChunk[]
+  auditLogs         AuditLog[]
+
+  @@index([candidateId, examId])
+  @@index([assignmentId])
+  @@index([status])
+  @@index([updatedAt, createdAt])
+}
+
+model Answer {
+  id                String    @id @default(cuid())
+  attemptId         String
+  questionId        String
+  selectedAnswer    Json?
+  isMarkedForReview Boolean   @default(false)
+  isCorrect         Boolean?
+  marksAwarded      Float?
+  savedAt           DateTime  @default(now())
+  submittedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+}
+
+model Result {
+  id             String   @id @default(cuid())
+  attemptId      String
+  candidateId    String
+  examId         String
+  totalQuestions Int
+  attempted      Int
+  correct        Int
+  wrong          Int
+  unanswered     Int
+  totalMarks     Float
+  obtainedMarks  Float
+  percentage     Float
+  pass           Boolean
+  timeTaken      Int
+  riskScore      Float    @default(0)
+  violations     Int      @default(0)
+  status         String   @default("PENDING")
+  driveReportUrl String?
+  driveJsonUrl   String?
+  driveFolderUrl String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  attempt   Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  candidate User    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  exam      Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId])
+  @@index([candidateId, examId])
+  @@index([candidateId, createdAt])
+  @@index([createdAt])
+}
+
+model ViolationEvent {
+  id               String   @id @default(cuid())
+  attemptId        String
+  candidateId      String
+  type             String
+  severity         String   @default("CRITICAL")
+  source           String   @default("BROWSER")
+  confidence       Float?
+  detectedAt       DateTime @default(now())
+  duration         Int?
+  actionTaken      String   @default("LOG")
+  evidenceIds      Json     @default("[]")
+  reviewerId       String?
+  reviewerDecision String?
+  notes            String?
+  description      String?
+  screenshot       String?
+  snapshotImage    String?
+  hasScreenshot    Boolean  @default(false)
+  driveUrl         String?
+  driveFileId      String?
+  driveFolderUrl   String?
+  candidateName    String?
+  candidateEmail   String?
+  examTitle        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  attempt   Attempt    @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  candidate User       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  evidence  Evidence[]
+
+  @@index([attemptId, detectedAt])
+  @@index([candidateId, detectedAt])
+  @@index([detectedAt])
+  @@index([hasScreenshot])
+}
+
+model Evidence {
+  id                 String    @id @default(cuid())
+  attemptId          String
+  candidateId        String
+  violationId        String?
+  recordingSessionId String?
+  recordingChunkId   String?
+  type               String
+  captureTime        DateTime
+  startTime          DateTime?
+  endTime            DateTime?
+  storageKey         String?
+  mimeType           String?
+  byteSize           Int?
+  checksum           String?
+  severity           String
+  description        String
+  accessCount        Int       @default(0)
+  lastAccessedAt     DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  attempt   Attempt         @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  candidate User            @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  violation ViolationEvent? @relation(fields: [violationId], references: [id], onDelete: SetNull)
+  auditLogs AuditLog[]
+
+  @@index([attemptId])
+  @@index([violationId])
+}
+
+model Recording {
+  id             String    @id @default(cuid())
+  attemptId      String
+  type           String
+  status         String    @default("RECORDING")
+  storageBucket  String
+  objectKey      String
+  startedAt      DateTime
+  endedAt        DateTime?
+  duration       Int?
+  size           Int?
+  checksum       String?
+  retentionUntil DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId])
+}
+
+model RecordingSession {
+  id                   String    @id @default(cuid())
+  attemptId            String
+  candidateId          String
+  examId               String
+  type                 String
+  status               String    @default("NOT_STARTED")
+  startedAt            DateTime?
+  stoppedAt            DateTime?
+  lastChunkAt          DateTime?
+  totalDurationSeconds Float     @default(0)
+  totalChunks          Int       @default(0)
+  totalBytes           Int       @default(0)
+  mimeType             String?
+  codec                String?
+  storageProvider      String    @default("s3")
+  storagePrefix        String
+  finalObjectKey       String?
+  checksum             String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  attempt   Attempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  candidate User             @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  exam      Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  chunks    RecordingChunk[]
+  auditLogs AuditLog[]
+
+  @@index([attemptId, type])
+  @@index([status])
+}
+
+model RecordingChunk {
+  id                 String    @id @default(cuid())
+  recordingSessionId String
+  attemptId          String
+  sequenceNumber     Int
+  storageKey         String
+  byteSize           Int
+  mimeType           String
+  checksum           String
+  startedAt          DateTime
+  endedAt            DateTime
+  uploadStatus       String    @default("PENDING")
+  uploadedAt         DateTime?
+  retryCount         Int       @default(0)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  recordingSession RecordingSession @relation(fields: [recordingSessionId], references: [id], onDelete: Cascade)
+  attempt          Attempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([recordingSessionId, sequenceNumber])
+  @@index([attemptId])
+}
+
+model AuditLog {
+  id                 String   @id @default(cuid())
+  actorId            String
+  actorRole          String
+  attemptId          String?
+  recordingSessionId String?
+  evidenceId         String?
+  action             String
+  timestamp          DateTime @default(now())
+  result             String
+  ipAddress          String?
+  userAgent          String?
+
+  actor            User              @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  attempt          Attempt?          @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  recordingSession RecordingSession? @relation(fields: [recordingSessionId], references: [id], onDelete: SetNull)
+  evidence         Evidence?         @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([attemptId])
+}
+
+model SupportTicket {
+  id         String    @id @default(cuid())
+  name       String
+  email      String
+  category   String    @default("TECHNICAL")
+  message    String
+  status     String    @default("OPEN")
+  priority   String    @default("MEDIUM")
+  adminNotes String    @default("")
+  resolvedAt DateTime?
+  resolvedBy String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  resolver User? @relation(fields: [resolvedBy], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@index([category])
+}

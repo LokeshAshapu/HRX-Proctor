@@ -1,0 +1,809 @@
+'use client';
+
+import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import {
+  Clock,
+  Flag,
+  CheckCircle2,
+  AlertCircle,
+  Send,
+  ChevronLeft,
+  ChevronRight,
+  Camera,
+  Mic,
+  Maximize2,
+  AlertTriangle,
+  ShieldAlert,
+} from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
+import api from '@/lib/api';
+
+interface ProctoringNotice {
+  id: string;
+  type: string;
+  reason: string;
+  timestamp: string;
+  capturedImage: boolean;
+}
+
+const PROHIBITED_LABELS = new Set(['cell phone', 'laptop', 'tv', 'remote', 'book']);
+
+export default function ExamAttemptPage() {
+  const params = useParams();
+  const router = useRouter();
+  const examId = String(params?.id || '');
+  const attemptId = String(params?.attemptId || '');
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const lastViolationAtRef = useRef<Record<string, number>>({});
+  const wasFullscreenRef = useRef(false);
+
+  const [exam, setExam] = useState<any>(null);
+  const [questions, setQuestions] = useState<any[]>([]);
+  const [answers, setAnswers] = useState<Record<string, any>>({});
+  const [flagged, setFlagged] = useState<Record<string, boolean>>({});
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [micActive, setMicActive] = useState(false);
+  const [aiActive, setAiActive] = useState(false);
+  const [activeToast, setActiveToast] = useState<ProctoringNotice | null>(null);
+  const [notices, setNotices] = useState<ProctoringNotice[]>([]);
+
+  const captureSnapshot = useCallback((): string => {
+    try {
+      const video = videoRef.current;
+      if (!video || video.videoWidth === 0) return '';
+      const canvas = document.createElement('canvas');
+      canvas.width = 480;
+      canvas.height = 360;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', 0.7);
+    } catch {
+      return '';
+    }
+  }, []);
+
+  const reportViolation = useCallback(
+    async (
+      type: string,
+      severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
+      reason: string,
+      source: 'BROWSER' | 'AI' | 'SYSTEM' = 'BROWSER',
+      cooldownMs = 8000
+    ) => {
+      if (!attemptId || submitting) return;
+      const now = Date.now();
+      const last = lastViolationAtRef.current[type] || 0;
+      if (now - last < cooldownMs) return;
+      lastViolationAtRef.current[type] = now;
+
+      const screenshot = captureSnapshot();
+      const notice: ProctoringNotice = {
+        id: `${type}_${now}`,
+        type,
+        reason,
+        timestamp: new Date().toLocaleTimeString(),
+        capturedImage: Boolean(screenshot),
+      };
+
+      // Always inform the candidate clearly without ending the exam
+      setActiveToast(notice);
+      setNotices((prev) => [notice, ...prev].slice(0, 15));
+
+      try {
+        await api.post(`/candidate/attempts/${attemptId}/violations`, {
+          type,
+          severity,
+          source,
+          description: reason,
+          screenshot,
+        });
+      } catch {
+        // Non-blocking: exam continues even if network hiccups
+      }
+    },
+    [attemptId, captureSnapshot, submitting]
+  );
+
+  // Auto-hide toast after 6 seconds
+  useEffect(() => {
+    if (!activeToast) return;
+    const t = setTimeout(() => setActiveToast(null), 6000);
+    return () => clearTimeout(t);
+  }, [activeToast]);
+
+  const enterFullscreen = useCallback(async () => {
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Browser may require explicit user click
+    }
+  }, []);
+
+  const handleSubmit = useCallback(
+    async (auto = false) => {
+      if (submitting) return;
+      setSubmitting(true);
+      try {
+        await api.post(`/candidate/attempts/${attemptId}/submit`, {
+          reason: auto ? 'Timer expired' : 'Candidate submitted',
+        });
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((t) => t.stop());
+        }
+        if (audioCtxRef.current) {
+          audioCtxRef.current.close().catch(() => {});
+        }
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+        try {
+          sessionStorage.setItem(
+            'just_submitted_exam',
+            JSON.stringify({ examTitle: exam?.title || 'Your Examination' })
+          );
+        } catch {}
+        router.replace(`/candidate/exams/${examId}/result/${attemptId}`);
+      } catch (err: any) {
+        setError(err?.response?.data?.message || 'Failed to submit examination.');
+        setSubmitting(false);
+      }
+    },
+    [attemptId, exam?.title, examId, router, submitting]
+  );
+
+  // Initialize exam, media (camera + mic), and attempt fullscreen
+  useEffect(() => {
+    if (!attemptId) return;
+    let active = true;
+
+    async function init() {
+      try {
+        const res = await api.get(`/candidate/attempts/${attemptId}`);
+        if (!active) return;
+        setExam(res.data.exam);
+        setQuestions(res.data.questions || []);
+
+        const ansMap: Record<string, any> = {};
+        const flagMap: Record<string, boolean> = {};
+        (res.data.answers || []).forEach((a: any) => {
+          ansMap[String(a.questionId)] = a.selectedAnswer;
+          if (a.isMarkedForReview) flagMap[String(a.questionId)] = true;
+        });
+        setAnswers(ansMap);
+        setFlagged(flagMap);
+
+        const timerRes = await api.post(`/candidate/attempts/${attemptId}/start-timer`);
+        const expiresAt = timerRes.data?.expiresAt ? new Date(timerRes.data.expiresAt).getTime() : null;
+        if (expiresAt) {
+          setSecondsLeft(Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)));
+        } else {
+          setSecondsLeft((res.data.exam?.duration || 60) * 60);
+        }
+      } catch (err: any) {
+        setError(err?.response?.data?.message || 'Failed to load exam session.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    init();
+    enterFullscreen();
+
+    // Request both video and audio for AI vision + external voice monitoring
+    navigator.mediaDevices
+      ?.getUserMedia({ video: true, audio: true })
+      .then((stream) => {
+        if (!active) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) videoRef.current.srcObject = stream;
+        if (stream.getAudioTracks().length > 0) setMicActive(true);
+      })
+      .catch(() => {
+        // Fallback to video-only if mic denied
+        navigator.mediaDevices
+          ?.getUserMedia({ video: true, audio: false })
+          .then((stream) => {
+            if (!active) {
+              stream.getTracks().forEach((t) => t.stop());
+              return;
+            }
+            streamRef.current = stream;
+            if (videoRef.current) videoRef.current.srcObject = stream;
+          })
+          .catch(() => {});
+      });
+
+    return () => {
+      active = false;
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+      }
+    };
+  }, [attemptId, enterFullscreen]);
+
+  // Countdown timer — exam ONLY ends on timer expiry or manual submit
+  useEffect(() => {
+    if (secondsLeft === null) return;
+    if (secondsLeft <= 0) {
+      handleSubmit(true);
+      return;
+    }
+    const id = setInterval(() => {
+      setSecondsLeft((s) => (s !== null && s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [secondsLeft, handleSubmit]);
+
+  // Fullscreen state + exit violation listener
+  useEffect(() => {
+    const syncFs = () => {
+      const fs = Boolean(document.fullscreenElement);
+      setIsFullscreen(fs);
+      if (fs) {
+        wasFullscreenRef.current = true;
+      } else if (wasFullscreenRef.current && !loading && !submitting) {
+        reportViolation(
+          'FULLSCREEN_EXIT',
+          'HIGH',
+          'Exited fullscreen examination mode during the active test.',
+          'BROWSER',
+          6000
+        );
+      }
+    };
+    syncFs();
+    document.addEventListener('fullscreenchange', syncFs);
+    return () => document.removeEventListener('fullscreenchange', syncFs);
+  }, [loading, reportViolation, submitting]);
+
+  // Tab-switch, window-blur, and copy/paste monitoring
+  useEffect(() => {
+    if (!attemptId || loading) return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        reportViolation(
+          'TAB_SWITCH',
+          'HIGH',
+          'Switched browser tab or minimized the examination window.',
+          'BROWSER',
+          6000
+        );
+      }
+    };
+    const onBlur = () => {
+      reportViolation(
+        'WINDOW_FOCUS_LOST',
+        'HIGH',
+        'Examination window lost focus to an external application or dialog.',
+        'BROWSER',
+        8000
+      );
+    };
+    const onCopyOrPaste = (e: ClipboardEvent) => {
+      e.preventDefault();
+      reportViolation(
+        'COPY_PASTE_ATTEMPT',
+        'MEDIUM',
+        `Attempted ${e.type} action during the examination.`,
+        'BROWSER',
+        6000
+      );
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('copy', onCopyOrPaste);
+    document.addEventListener('paste', onCopyOrPaste);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('copy', onCopyOrPaste);
+      document.removeEventListener('paste', onCopyOrPaste);
+    };
+  }, [attemptId, loading, reportViolation]);
+
+  // Continuous external voice & suspicious audio monitoring
+  useEffect(() => {
+    if (!micActive || !streamRef.current || loading) return;
+    let intervalId: any;
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+      const src = ctx.createMediaStreamSource(streamRef.current);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      src.connect(analyser);
+
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      let consecutiveLoudSamples = 0;
+
+      intervalId = setInterval(() => {
+        analyser.getByteFrequencyData(data);
+        // Average amplitude across voice frequency bins
+        let sum = 0;
+        const binLimit = Math.min(data.length, 64);
+        for (let i = 2; i < binLimit; i++) sum += data[i];
+        const avg = sum / (binLimit - 2);
+
+        if (avg > 38) {
+          consecutiveLoudSamples += 1;
+          if (consecutiveLoudSamples >= 2) {
+            consecutiveLoudSamples = 0;
+            reportViolation(
+              'VOICE_DETECTED',
+              'HIGH',
+              'External voice or suspicious background audio detected by microphone.',
+              'AI',
+              10000
+            );
+          }
+        } else {
+          consecutiveLoudSamples = 0;
+        }
+      }, 600);
+    } catch {
+      // Ignore if AudioContext is unavailable
+    }
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [loading, micActive, reportViolation]);
+
+  // Continuous AI Mobile / Electronic Device & Face Sensing (@mediapipe/tasks-vision)
+  useEffect(() => {
+    if (loading || !attemptId) return;
+    let cancelled = false;
+    let timerId: any;
+    let objectDetector: any = null;
+    let faceDetector: any = null;
+
+    async function setupAiProctoring() {
+      try {
+        const vision = await import('@mediapipe/tasks-vision');
+        const fileset = await vision.FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm'
+        );
+        if (cancelled) return;
+
+        const [objDet, faceDet] = await Promise.all([
+          vision.ObjectDetector.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath:
+                'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',
+              delegate: 'GPU',
+            },
+            scoreThreshold: 0.45,
+            runningMode: 'VIDEO',
+          }).catch(() => null),
+          vision.FaceDetector.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath:
+                'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+              delegate: 'GPU',
+            },
+            runningMode: 'VIDEO',
+          }).catch(() => null),
+        ]);
+
+        if (cancelled) {
+          objDet?.close?.();
+          faceDet?.close?.();
+          return;
+        }
+
+        objectDetector = objDet;
+        faceDetector = faceDet;
+        if (objectDetector || faceDetector) setAiActive(true);
+
+        timerId = setInterval(() => {
+          const video = videoRef.current;
+          if (!video || video.readyState < 2 || video.videoWidth === 0) return;
+          const nowMs = performance.now();
+
+          if (objectDetector) {
+            try {
+              const objRes = objectDetector.detectForVideo(video, nowMs);
+              const detections = objRes?.detections || [];
+              for (const det of detections) {
+                const cat = det.categories?.[0];
+                const label = String(cat?.categoryName || '').toLowerCase();
+                const score = Math.round((cat?.score || 0) * 100);
+                if (PROHIBITED_LABELS.has(label)) {
+                  const vType = label === 'cell phone' ? 'MOBILE_PHONE_DETECTED' : 'PROHIBITED_OBJECT';
+                  reportViolation(
+                    vType,
+                    'CRITICAL',
+                    `Prohibited electronic device or item detected (${label}, ${score}% confidence).`,
+                    'AI',
+                    7000
+                  );
+                  break;
+                }
+              }
+            } catch {}
+          }
+
+          if (faceDetector) {
+            try {
+              const faceRes = faceDetector.detectForVideo(video, nowMs);
+              const faces = faceRes?.detections || [];
+              if (faces.length === 0) {
+                reportViolation(
+                  'NO_FACE_DETECTED',
+                  'HIGH',
+                  'Candidate face is not visible in the webcam frame.',
+                  'AI',
+                  10000
+                );
+              } else if (faces.length > 1) {
+                reportViolation(
+                  'MULTIPLE_FACES',
+                  'CRITICAL',
+                  `${faces.length} faces detected in the webcam frame.`,
+                  'AI',
+                  8000
+                );
+              }
+            } catch {}
+          }
+        }, 2000);
+      } catch {
+        // AI model CDN unavailable; browser + audio proctoring remains active
+      }
+    }
+
+    setupAiProctoring();
+
+    return () => {
+      cancelled = true;
+      if (timerId) clearInterval(timerId);
+      objectDetector?.close?.();
+      faceDetector?.close?.();
+    };
+  }, [attemptId, loading, reportViolation]);
+
+  const saveAnswer = async (questionId: string, value: any, markReview?: boolean) => {
+    setAnswers((prev) => ({ ...prev, [questionId]: value }));
+    if (markReview !== undefined) {
+      setFlagged((prev) => ({ ...prev, [questionId]: markReview }));
+    }
+    try {
+      await api.post(`/candidate/attempts/${attemptId}/answers`, {
+        questionId,
+        answerValue: value,
+        isMarkedForReview: markReview ?? flagged[questionId] ?? false,
+      });
+    } catch {}
+  };
+
+  const formatTime = (secs: number) => {
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="w-8 h-8 border-3 border-neutral-200 border-t-neutral-950 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  const currentQ = questions[currentIdx];
+  const currentQId = currentQ ? String(currentQ._id || currentQ.id) : '';
+
+  return (
+    <div className="min-h-screen bg-neutral-50 flex flex-col font-sans">
+      <header className="bg-neutral-950 text-white px-6 h-16 flex items-center justify-between sticky top-0 z-20">
+        <div className="flex items-center gap-4 min-w-0">
+          <BrandLogo size="sm" variant="light" />
+          <span className="text-sm font-bold text-neutral-200 truncate hidden sm:inline">
+            {exam?.title || 'Examination'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {!isFullscreen && (
+            <button
+              type="button"
+              onClick={enterFullscreen}
+              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-neutral-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              Enter Fullscreen
+            </button>
+          )}
+          {secondsLeft !== null && (
+            <div className="px-3.5 py-1.5 rounded-xl bg-white/10 border border-white/15 font-mono text-sm font-bold flex items-center gap-2">
+              <Clock className="w-4 h-4 text-cyan-400" />
+              <span>{formatTime(secondsLeft)}</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => handleSubmit(false)}
+            disabled={submitting}
+            className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
+          >
+            <Send className="w-3.5 h-3.5" />
+            {submitting ? 'Submitting...' : 'Submit Exam'}
+          </button>
+        </div>
+      </header>
+
+      {/* Non-blocking Candidate Proctoring Notification Banner */}
+      {activeToast && (
+        <div className="bg-amber-50 border-b border-amber-300 px-6 py-3">
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-4 text-xs text-amber-950">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                <strong>Proctoring Notice ({activeToast.type}):</strong> {activeToast.reason}{' '}
+                {activeToast.capturedImage ? 'A snapshot image was captured for review.' : ''}{' '}
+                <strong>Your exam continues normally.</strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveToast(null)}
+              className="text-amber-800 font-bold hover:underline shrink-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Reminder Banner if blocked by browser */}
+      {!isFullscreen && (
+        <div className="bg-neutral-900 text-white px-6 py-2.5 text-xs flex items-center justify-between">
+          <div className="max-w-6xl mx-auto w-full flex items-center justify-between gap-4">
+            <span>
+              <strong>Fullscreen Mode Required:</strong> Please click &quot;Enter Fullscreen&quot; to keep your exam in dedicated fullscreen mode.
+            </span>
+            <button
+              type="button"
+              onClick={enterFullscreen}
+              className="px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold cursor-pointer shrink-0"
+            >
+              Enter Fullscreen
+            </button>
+          </div>
+        </div>
+      )}
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {error && (
+          <div className="lg:col-span-12 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Question Area */}
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-neutral-200 p-6 sm:p-8 shadow-xs flex flex-col justify-between min-h-[420px]">
+          {!currentQ ? (
+            <div className="text-center py-16">
+              <p className="text-sm font-semibold text-neutral-700">No questions found for this examination.</p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between border-b border-neutral-100 pb-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                  Question {currentIdx + 1} of {questions.length} • {currentQ.marks || 1} Mark(s)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => saveAnswer(currentQId, answers[currentQId] ?? '', !flagged[currentQId])}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                    flagged[currentQId]
+                      ? 'bg-amber-50 border-amber-300 text-amber-800'
+                      : 'bg-white border-neutral-200 text-neutral-600 hover:bg-neutral-50'
+                  }`}
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  {flagged[currentQId] ? 'Marked for Review' : 'Mark for Review'}
+                </button>
+              </div>
+
+              <h2 className="text-lg font-bold text-neutral-950 leading-relaxed">{currentQ.text}</h2>
+
+              {Array.isArray(currentQ.options) && currentQ.options.length > 0 ? (
+                <div className="space-y-3">
+                  {currentQ.options.map((opt: any) => {
+                    const isMulti = currentQ.type === 'MULTIPLE_CHOICE';
+                    const currentVal = answers[currentQId];
+                    const selected = isMulti
+                      ? Array.isArray(currentVal) && currentVal.includes(opt.id)
+                      : String(currentVal ?? '') === String(opt.id);
+
+                    const onSelect = () => {
+                      if (isMulti) {
+                        const arr = Array.isArray(currentVal) ? [...currentVal] : [];
+                        const next = arr.includes(opt.id)
+                          ? arr.filter((x) => x !== opt.id)
+                          : [...arr, opt.id];
+                        saveAnswer(currentQId, next);
+                      } else {
+                        saveAnswer(currentQId, opt.id);
+                      }
+                    };
+
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={onSelect}
+                        className={`w-full text-left p-4 rounded-xl border transition-all flex items-center gap-3 cursor-pointer ${
+                          selected
+                            ? 'bg-neutral-950 text-white border-neutral-950 font-semibold'
+                            : 'bg-white hover:bg-neutral-50 text-neutral-900 border-neutral-200'
+                        }`}
+                      >
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                            selected ? 'bg-cyan-600 text-white' : 'bg-neutral-100 text-neutral-800'
+                          }`}
+                        >
+                          {opt.id}
+                        </span>
+                        <span className="text-sm">{opt.text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  value={answers[currentQId] ?? ''}
+                  onChange={(e) => saveAnswer(currentQId, e.target.value)}
+                  placeholder="Type your answer here..."
+                  className="w-full px-4 py-3 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-950 focus:outline-none focus:border-neutral-950"
+                />
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between pt-6 mt-8 border-t border-neutral-100">
+            <button
+              type="button"
+              disabled={currentIdx === 0}
+              onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+              className="px-4 py-2 rounded-xl border border-neutral-200 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={currentIdx >= questions.length - 1}
+              onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
+              className="px-4 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-bold disabled:opacity-40 cursor-pointer inline-flex items-center gap-1.5"
+            >
+              Next
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Right Sidebar: Webcam + AI/Voice Status + Question Palette + Candidate Proctoring Log */}
+        <div className="lg:col-span-4 space-y-5">
+          <div className="bg-white rounded-2xl border border-neutral-200 p-4 shadow-xs space-y-3">
+            <div className="flex items-center justify-between text-xs font-bold text-neutral-700">
+              <span className="flex items-center gap-1.5">
+                <Camera className="w-3.5 h-3.5 text-cyan-600" />
+                Proctoring Feed
+              </span>
+              <div className="flex items-center gap-1.5">
+                {micActive && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200 inline-flex items-center gap-1">
+                    <Mic className="w-2.5 h-2.5" /> Voice
+                  </span>
+                )}
+                {aiActive && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    AI Active
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="aspect-video bg-neutral-950 rounded-xl overflow-hidden">
+              <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-xs space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+              Question Navigator
+            </h3>
+            <div className="grid grid-cols-5 gap-2">
+              {questions.map((q, idx) => {
+                const qId = String(q._id || q.id);
+                const isAnswered =
+                  answers[qId] !== undefined &&
+                  answers[qId] !== '' &&
+                  (!Array.isArray(answers[qId]) || answers[qId].length > 0);
+                const isCurrent = idx === currentIdx;
+                return (
+                  <button
+                    key={qId}
+                    type="button"
+                    onClick={() => setCurrentIdx(idx)}
+                    className={`h-9 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center justify-center ${
+                      isCurrent
+                        ? 'bg-cyan-600 text-white border-cyan-600'
+                        : isAnswered
+                        ? 'bg-neutral-950 text-white border-neutral-950'
+                        : flagged[qId]
+                        ? 'bg-amber-50 text-amber-800 border-amber-300'
+                        : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:bg-neutral-100'
+                    }`}
+                  >
+                    {isAnswered && !isCurrent ? <CheckCircle2 className="w-3.5 h-3.5" /> : idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Transparent Proctoring Event Log for the Candidate */}
+          <div className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                Proctoring Alerts ({notices.length})
+              </h3>
+            </div>
+            {notices.length === 0 ? (
+              <p className="text-xs text-neutral-500">
+                No violations detected. Stay in fullscreen and keep your face visible.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                {notices.map((n) => (
+                  <div
+                    key={n.id}
+                    className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200 text-[11px] text-amber-950 space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between font-bold">
+                      <span>{n.type}</span>
+                      <span className="text-amber-700">{n.timestamp}</span>
+                    </div>
+                    <p className="text-amber-900">{n.reason}</p>
+                    {n.capturedImage && (
+                      <p className="text-[10px] font-semibold text-amber-700">
+                        Snapshot captured • Exam continues
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

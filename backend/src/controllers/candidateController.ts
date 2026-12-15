@@ -248,81 +248,20 @@ export const getAttemptResult = async (req: AuthRequest, res: Response, next: Ne
     const effectiveExamId = result?.exam?.id || result?.examId || attempt?.examId;
     const effectiveAttemptId = result?.attemptId || attempt?.id;
 
-    // Gate results strictly behind administrator evaluation (APPROVED)
-    if (!result || result.status !== 'APPROVED') {
-      return res.status(200).json({
-        success: true,
-        pendingReview: true,
-        result: {
-          id: result?.id || effectiveAttemptId,
-          _id: result?.id || effectiveAttemptId,
-          attemptId: effectiveAttemptId,
-          examId: result?.exam ? withMongoId(result.exam) : effectiveExamId,
-          status: result?.status || 'PENDING',
-          createdAt: result?.createdAt || attempt?.submittedAt || new Date(),
-        },
-        answers: [],
-      });
-    }
-
-    // 3. Fetch all questions from the exam and candidate answers
-    const questions = await prisma.question.findMany({ where: { examId: effectiveExamId }, orderBy: { createdAt: 'asc' } });
-    const answers = await prisma.answer.findMany({ where: { attemptId: effectiveAttemptId } });
-
-    const answersBreakdown = questions.map((q: any, idx: number) => {
-      const ans = answers.find((a: any) => String(a.questionId) === String(q.id));
-      const candidateSelectedAnswer = ans ? ans.selectedAnswer : null;
-      const isAttempted = Boolean(ans && ans.selectedAnswer !== undefined && ans.selectedAnswer !== null && ans.selectedAnswer !== '');
-      
-      let isCorrect = false;
-      if (ans && typeof ans.isCorrect === 'boolean') {
-        isCorrect = ans.isCorrect;
-      } else if (isAttempted) {
-        // Fallback comparison
-        isCorrect = JSON.stringify(candidateSelectedAnswer) === JSON.stringify(q.correctAnswer);
-      }
-
-      return {
-        questionNumber: idx + 1,
-        questionId: q.id,
-        questionText: q.text || q.questionText || `Question ${idx + 1}`,
-        type: q.type || 'SINGLE_CHOICE',
-        imageUrl: q.imageUrl || undefined,
-        options: q.options || [],
-        marks: q.marks || 1,
-        negativeMarks: q.negativeMarks || 0,
-        marksAwarded: ans?.marksAwarded ?? (isCorrect ? (q.marks || 1) : 0),
-        candidateSelectedAnswer,
-        correctAnswer: q.correctAnswer,
-        explanation: q.explanation || '',
-        isCorrect,
-        isAttempted,
-        isMarkedForReview: ans?.isMarkedForReview || false,
-        answeredAt: ans?.savedAt || ans?.createdAt || null
-      };
-    });
-
-    res.status(200).json({ 
-      success: true, 
-      result: result ? withMongoId({ ...result, examId: result.exam || result.examId }) : {
+    // Results and detailed scores are delivered strictly via email, not displayed on the site
+    return res.status(200).json({
+      success: true,
+      emailOnly: true,
+      pendingReview: !result || result.status !== 'APPROVED',
+      result: {
+        id: result?.id || effectiveAttemptId,
+        _id: result?.id || effectiveAttemptId,
         attemptId: effectiveAttemptId,
-        candidateId: attempt?.candidateId,
-        examId: effectiveExamId,
-        totalQuestions: questions.length,
-        attempted: answers.length,
-        correct: answersBreakdown.filter(a => a.isCorrect).length,
-        wrong: answersBreakdown.filter(a => a.isAttempted && !a.isCorrect).length,
-        unanswered: Math.max(0, questions.length - answers.length),
-        totalMarks: questions.reduce((acc, q) => acc + (q.marks || 1), 0),
-        obtainedMarks: answersBreakdown.reduce((acc, a) => acc + a.marksAwarded, 0),
-        percentage: 0,
-        pass: true,
-        timeTaken: 0,
-        riskScore: 0,
-        violations: 0,
-        status: 'APPROVED'
-      }, 
-      answers: answersBreakdown 
+        examId: result?.exam ? withMongoId(result.exam) : effectiveExamId,
+        status: result?.status || 'PENDING',
+        createdAt: result?.createdAt || attempt?.submittedAt || new Date(),
+      },
+      answers: [],
     });
   } catch (err) {
     next(err);

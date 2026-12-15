@@ -53,6 +53,7 @@ export default function ExamAttemptPage() {
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [micActive, setMicActive] = useState(false);
+  const [streamReady, setStreamReady] = useState(false);
   const [aiActive, setAiActive] = useState(false);
   const [activeToast, setActiveToast] = useState<ProctoringNotice | null>(null);
   const [notices, setNotices] = useState<ProctoringNotice[]>([]);
@@ -211,7 +212,11 @@ export default function ExamAttemptPage() {
           return;
         }
         streamRef.current = stream;
-        if (videoRef.current) videoRef.current.srcObject = stream;
+        setStreamReady(true);
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
         if (stream.getAudioTracks().length > 0) setMicActive(true);
       })
       .catch(() => {
@@ -224,7 +229,11 @@ export default function ExamAttemptPage() {
               return;
             }
             streamRef.current = stream;
-            if (videoRef.current) videoRef.current.srcObject = stream;
+            setStreamReady(true);
+            if (videoRef.current) {
+              videoRef.current.srcObject = stream;
+              videoRef.current.play().catch(() => {});
+            }
           })
           .catch(() => {});
       });
@@ -239,6 +248,17 @@ export default function ExamAttemptPage() {
       }
     };
   }, [attemptId, enterFullscreen]);
+
+  // Attach media stream once the exam UI (<video ref={videoRef}>) mounts after loading finishes
+  useEffect(() => {
+    if (loading || !streamReady) return;
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (video && stream && video.srcObject !== stream) {
+      video.srcObject = stream;
+      video.play().catch(() => {});
+    }
+  }, [loading, streamReady]);
 
   // Countdown timer — exam ONLY ends on timer expiry or manual submit
   useEffect(() => {
@@ -393,7 +413,17 @@ export default function ExamAttemptPage() {
             },
             scoreThreshold: 0.45,
             runningMode: 'VIDEO',
-          }).catch(() => null),
+          }).catch(() =>
+            vision.ObjectDetector.createFromOptions(fileset, {
+              baseOptions: {
+                modelAssetPath:
+                  'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',
+                delegate: 'CPU',
+              },
+              scoreThreshold: 0.45,
+              runningMode: 'VIDEO',
+            }).catch(() => null)
+          ),
           vision.FaceDetector.createFromOptions(fileset, {
             baseOptions: {
               modelAssetPath:
@@ -401,7 +431,16 @@ export default function ExamAttemptPage() {
               delegate: 'GPU',
             },
             runningMode: 'VIDEO',
-          }).catch(() => null),
+          }).catch(() =>
+            vision.FaceDetector.createFromOptions(fileset, {
+              baseOptions: {
+                modelAssetPath:
+                  'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+                delegate: 'CPU',
+              },
+              runningMode: 'VIDEO',
+            }).catch(() => null)
+          ),
         ]);
 
         if (cancelled) {

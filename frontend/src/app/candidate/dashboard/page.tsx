@@ -4,7 +4,6 @@ import React, { useEffect, useState, useRef, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import BrandLogo from '@/components/BrandLogo';
-import FlyhiiBranding from '@/components/FlyhiiBranding';
 import { 
   ShieldCheck, 
   FileText, 
@@ -137,7 +136,7 @@ export default function CandidateDashboard() {
         notifs.push({ id: `${exam.id}-avail`, title: 'Exam Available', message: `You can now take "${exam.title}".` });
       }
       if (exam.resultStatus === 'APPROVED' && !exam.canRewrite) {
-        notifs.push({ id: `${exam.id}-res`, title: 'Result Published', message: `Your result for "${exam.title}" is ready.` });
+        notifs.push({ id: `${exam.id}-res`, title: 'Result Emailed', message: `Your official result for "${exam.title}" has been sent to your email.` });
       }
       return notifs;
     });
@@ -309,8 +308,6 @@ export default function CandidateDashboard() {
         <div className="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center">
           <div className="flex items-center space-x-3.5">
             <BrandLogo size="md" variant="dark" />
-            <span className="hidden sm:inline-block h-8 w-px bg-neutral-200" />
-            <FlyhiiBranding variant="dark" size="md" className="hidden sm:inline-flex" />
           </div>
           <div className="w-24 h-8 bg-neutral-200 rounded-lg animate-pulse" />
         </div>
@@ -337,8 +334,6 @@ export default function CandidateDashboard() {
             <Link href="/candidate/dashboard" className="hover:opacity-95 transition-opacity">
               <BrandLogo size="md" variant="dark" />
             </Link>
-            <span className="hidden sm:inline-block h-8 w-px bg-neutral-200" />
-            <FlyhiiBranding variant="dark" size="md" className="hidden sm:inline-flex" />
           </div>
           
           <div className="flex items-center space-x-3 sm:space-x-4">
@@ -486,18 +481,15 @@ export default function CandidateDashboard() {
 
         <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 mb-3">
-              <FlyhiiBranding variant="dark" size="md" />
-            </div>
             <h1 className="text-3xl font-extrabold text-neutral-900 tracking-tight">Welcome back!</h1>
             {exams.some(e => e.canRewrite) ? (
               <p className="text-neutral-500 mt-2 text-lg">
-                You have an <span className="font-bold text-neutral-950">authorized examination re-write</span> available. You can re-take the assessment or review your previous result below.
+                You have an <span className="font-bold text-neutral-950">authorized examination re-write</span> available below.
               </p>
             ) : exams.filter(e => e.status === 'AVAILABLE' || e.status === 'IN_PROGRESS').length === 0 ? (
               <p className="text-neutral-500 mt-2 text-lg">
                 {exams.some(e => e.status === 'COMPLETED')
-                  ? 'All assigned examinations are completed. You can review your results below.'
+                  ? 'All assigned examinations are completed. Official results and updates are sent directly to your email.'
                   : 'You have no active examinations assigned right now.'}
               </p>
             ) : (
@@ -526,14 +518,6 @@ export default function CandidateDashboard() {
                 </button>
               )}
             </div>
-            <Link
-              href="/support"
-              className="bg-white hover:bg-neutral-50 px-3.5 py-2 rounded-xl border border-neutral-200 shadow-xs flex items-center space-x-1.5 text-neutral-700 hover:text-neutral-950 text-xs font-bold transition-all shrink-0 cursor-pointer"
-              title="Need assistance? Contact Proctoring Support Desk"
-            >
-              <Headphones className="w-4 h-4 text-neutral-950" />
-              <span>Contact Us</span>
-            </Link>
             <div className="bg-white px-4 py-2 rounded-xl border border-neutral-200 shadow-xs flex items-center space-x-2 shrink-0">
               <ShieldCheck className="w-4 h-4 text-emerald-700" />
               <span className="text-xs font-semibold text-neutral-700">Security active</span>
@@ -640,49 +624,31 @@ export default function CandidateDashboard() {
 
                 <div className="p-4 border-t border-neutral-100 bg-neutral-50/50 rounded-b-2xl">
                   {canRewrite ? (
-                    <div className="space-y-2">
-                      <Link 
-                        href={`/candidate/exams/${exam.id}/system-check`}
-                        className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-neutral-950 hover:bg-neutral-900 text-white shadow-md hover:shadow-lg hover:shadow-neutral-950/25 transition-all text-sm group cursor-pointer"
-                      >
-                        <span>Rewrite Examination</span>
-                        <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                      </Link>
-                      {exam.attemptId && (
-                        <Link 
-                          href={`/candidate/exams/${exam.id}/result/${exam.attemptId}`}
-                          className="flex items-center justify-center w-full py-2.5 rounded-xl font-bold bg-white hover:bg-neutral-50 text-neutral-700 hover:text-neutral-950 border border-neutral-200 text-xs transition-colors cursor-pointer shadow-2xs"
-                        >
-                          View Previous Result
-                        </Link>
-                      )}
-                    </div>
+                    <Link 
+                      href={`/candidate/exams/${exam.id}/system-check`}
+                      className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-neutral-950 hover:bg-neutral-900 text-white shadow-md hover:shadow-lg hover:shadow-neutral-950/25 transition-all text-sm group cursor-pointer"
+                    >
+                      <span>Rewrite Examination</span>
+                      <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+                    </Link>
                   ) : isPendingVerification ? (
                     <div className="flex items-center justify-center w-full py-3.5 px-4 rounded-xl font-bold bg-amber-50 text-amber-800 border border-amber-200/80 cursor-default shadow-xs text-sm">
                       <Clock className="w-4 h-4 mr-2 text-amber-600 animate-pulse shrink-0" />
-                      <span>Pending Verification</span>
+                      <span>Pending Verification (Result via Email)</span>
                     </div>
                   ) : isApproved ? (
-                    exam.attemptId ? (
-                      <Link 
-                        href={`/candidate/exams/${exam.id}/result/${exam.attemptId}`}
-                        className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-neutral-950 hover:bg-neutral-900 text-white shadow-md hover:shadow-lg transition-all"
-                      >
-                        View Results
-                      </Link>
-                    ) : (
-                      <div className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default">
-                        Assessment Approved
-                      </div>
-                    )
+                    <div className="flex items-center justify-center w-full py-3.5 px-4 rounded-xl font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default text-sm">
+                      <CheckCircle2 className="w-4 h-4 mr-2 text-emerald-600 shrink-0" />
+                      <span>Evaluated — Result Sent to Email</span>
+                    </div>
                   ) : isRejected ? (
-                    <div className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-rose-50 text-rose-700 border border-rose-200 cursor-default">
-                      Verification Rejected
+                    <div className="flex items-center justify-center w-full py-3.5 px-4 rounded-xl font-bold bg-rose-50 text-rose-700 border border-rose-200 cursor-default text-sm">
+                      Verification Rejected (See Email)
                     </div>
                   ) : isCompleted ? (
                     <div className="flex items-center justify-center w-full py-3.5 px-4 rounded-xl font-bold bg-amber-50 text-amber-800 border border-amber-200/80 cursor-default shadow-xs text-sm">
                       <Clock className="w-4 h-4 mr-2 text-amber-600 animate-pulse shrink-0" />
-                      <span>Pending Verification</span>
+                      <span>Pending Verification (Result via Email)</span>
                     </div>
                   ) : isInProgress ? (
                     <Link 
@@ -820,25 +786,22 @@ export default function CandidateDashboard() {
                 </p>
               </div>
 
-              {/* Where to check results? */}
+              {/* Where will results be sent? */}
               <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200/90 text-left">
                 <div className="flex items-center space-x-2 text-emerald-950 font-extrabold text-sm mb-1.5">
                   <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <h4>Where to check your results?</h4>
+                  <h4>Where will you receive your results?</h4>
                 </div>
                 <div className="text-xs text-emerald-900/90 space-y-1.5 leading-relaxed font-medium">
                   <p>
-                    Right here on your <strong>Candidate Dashboard</strong>! Under the <strong>&quot;Assigned Assessments&quot;</strong> section below:
+                    All official results and status updates are sent <strong>directly to your registered email address</strong> (they are not displayed on the portal).
                   </p>
                   <ul className="list-disc list-inside space-y-1 pl-1 text-[11px] text-emerald-800">
                     <li>
-                      <strong>While under review:</strong> The exam card will show <span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[10px]">Pending Verification</span>.
+                      <strong>While under review:</strong> Your dashboard card shows <span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[10px]">Pending Verification (Result via Email)</span>.
                     </li>
                     <li>
-                      <strong>Once approved:</strong> A green <span className="inline-block px-2 py-0.5 rounded bg-emerald-700 text-white font-bold text-[10px]">View Results</span> button will appear!
-                    </li>
-                    <li>
-                      <strong>What you will see:</strong> Clicking &quot;View Results&quot; shows the full question paper with the official verified correct answers, your selected options, and marks scored.
+                      <strong>Once evaluated:</strong> Your official score, percentage, and pass/fail outcome are emailed to you automatically.
                     </li>
                   </ul>
                 </div>

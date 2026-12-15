@@ -546,7 +546,7 @@ export const getViolations = async (req: Request, res: Response, next: NextFunct
       select: {
         id: true, candidateId: true, attemptId: true, type: true, severity: true,
         detectedAt: true, description: true, actionTaken: true,
-        hasScreenshot: true, driveUrl: true, driveFolderUrl: true
+        hasScreenshot: true, screenshot: true, driveUrl: true, driveFolderUrl: true
       },
       orderBy: { detectedAt: 'desc' },
       take: limit
@@ -641,8 +641,9 @@ export const getViolations = async (req: Request, res: Response, next: NextFunct
         detectedAt: v.detectedAt,
         description: v.description || '',
         actionTaken: v.actionTaken || 'LOG',
-        hasScreenshot: Boolean(v.hasScreenshot),
-        screenshot: '',
+        hasScreenshot: Boolean(v.hasScreenshot || v.screenshot),
+        screenshot: v.screenshot || '',
+        snapshotImage: v.screenshot || '',
         driveUrl: v.driveUrl || v.driveFolderUrl
       };
     });
@@ -991,8 +992,9 @@ export const getCandidateAnswers = async (req: Request, res: Response, next: Nex
         type: v.type,
         severity: v.severity,
         description: v.description,
-        hasScreenshot: Boolean(v.hasScreenshot),
-        screenshot: '',
+        hasScreenshot: Boolean(v.hasScreenshot || v.screenshot),
+        screenshot: v.screenshot || '',
+        snapshotImage: v.screenshot || '',
         driveUrl: v.driveUrl || v.driveFolderUrl || '',
         detectedAt: v.detectedAt || v.createdAt
       }))

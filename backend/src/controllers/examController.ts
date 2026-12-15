@@ -213,15 +213,33 @@ export const deleteExam = async (req: Request, res: Response, next: NextFunction
     if (fs.existsSync(recDir)) fs.rmSync(recDir, { recursive: true, force: true });
 
     if (affectedCandidateIds.length > 0) {
-      emailService.dispatch(
-        prisma.user
-          .findMany({ where: { id: { in: affectedCandidateIds } }, select: { name: true, email: true } })
-          .then(async (users) => {
-            await Promise.all(
-              users.map((u) => emailService.sendExamDeletedEmail({ name: u.name, email: u.email }, existing.title))
-            );
-          })
-      );
+      const affectedUsers = await prisma.user.findMany({
+        where: { id: { in: affectedCandidateIds } },
+        select: { id: true, name: true, email: true, role: true },
+      });
+
+      if (affectedUsers.length > 0) {
+        emailService.dispatch(
+          Promise.all(
+            affectedUsers.map((u) => emailService.sendExamDeletedEmail({ name: u.name, email: u.email }, existing.title))
+          ).then(() => undefined)
+        );
+      }
+
+      // Delete candidate logins/emails that were provisioned for this exam and have no other assigned exams
+      const orphanCandidates = await prisma.user.findMany({
+        where: {
+          id: { in: affectedCandidateIds },
+          role: 'CANDIDATE',
+          assignments: { none: {} },
+        },
+        select: { id: true },
+      });
+      if (orphanCandidates.length > 0) {
+        await prisma.user.deleteMany({
+          where: { id: { in: orphanCandidates.map((c) => c.id) }, role: 'CANDIDATE' },
+        });
+      }
     }
 
     res.status(200).json({ success: true, message: 'Exam deleted successfully' });

@@ -295,7 +295,7 @@ export default function ExamQuestionsPage() {
 
           <Link
             href={`/admin/exams/${examId}/assign`}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-bold transition-colors shadow-xs"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-sm font-bold transition-colors shadow-xs"
           >
             <Users className="w-4 h-4" />
             Assign Candidates
@@ -326,7 +326,7 @@ export default function ExamQuestionsPage() {
             >
               <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
                 <h2 className="text-base font-bold text-neutral-950 flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-cyan-600" />
+                  <Plus className="w-4 h-4 text-[#4F46E5]" />
                   Add Question
                 </h2>
               </div>
@@ -459,7 +459,7 @@ export default function ExamQuestionsPage() {
                             }}
                             className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                               isChecked
-                                ? 'bg-[#0093B8] border-[#0093B8] text-white'
+                                ? 'bg-[#4F46E5] border-[#4F46E5] text-white'
                                 : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50'
                             }`}
                           >
@@ -563,7 +563,7 @@ export default function ExamQuestionsPage() {
                             onClick={() =>
                               setCodingTestCases((prev) => [...prev, { input: '', expectedOutput: '' }])
                             }
-                            className="text-[11px] font-bold text-[#0093B8] hover:underline cursor-pointer"
+                            className="text-[11px] font-bold text-[#4F46E5] hover:underline cursor-pointer"
                           >
                             + Add Case
                           </button>
@@ -629,7 +629,7 @@ export default function ExamQuestionsPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
               >
                 {submitting ? 'Adding Question...' : 'Add Question to Exam'}
               </button>
@@ -638,7 +638,7 @@ export default function ExamQuestionsPage() {
             {/* Bulk Document / Text Parser */}
             <div className="bg-white rounded-2xl border border-neutral-200 p-6 shadow-xs space-y-4">
               <h2 className="text-base font-bold text-neutral-950 flex items-center gap-2">
-                <Upload className="w-4 h-4 text-cyan-600" />
+                <Upload className="w-4 h-4 text-[#4F46E5]" />
                 Bulk Import (PDF / DOCX / Text)
               </h2>
               <input
@@ -669,7 +669,7 @@ export default function ExamQuestionsPage() {
                     type="button"
                     onClick={handleBulkImport}
                     disabled={importing}
-                    className="flex-1 py-2 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                    className="flex-1 py-2 px-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     {importing ? 'Importing...' : `Import All (${parsedPreview.length})`}
                   </button>
@@ -682,7 +682,7 @@ export default function ExamQuestionsPage() {
           <div className="lg:col-span-7 space-y-4">
             <div className="bg-white rounded-2xl border border-neutral-200 p-6 shadow-xs">
               <h2 className="text-base font-bold text-neutral-950 flex items-center gap-2 mb-4">
-                <FileText className="w-4 h-4 text-cyan-600" />
+                <FileText className="w-4 h-4 text-[#4F46E5]" />
                 Exam Questions ({questions.length})
               </h2>
 

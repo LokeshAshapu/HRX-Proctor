@@ -69,7 +69,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="min-h-screen bg-white text-neutral-900 flex font-sans selection:bg-cyan-500/20">
+    <div className="min-h-screen bg-white text-neutral-900 flex font-sans selection:bg-[#4F46E5]/20">
       <AdminSidebar />
       <div className="flex-1 md:ml-64 min-w-0 flex flex-col">
         {children}

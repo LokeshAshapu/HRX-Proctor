@@ -167,7 +167,7 @@ export default function SystemCheckPage() {
         <div className="bg-white rounded-2xl border border-neutral-200 p-6 sm:p-8 shadow-xs space-y-6">
           <div className="flex items-start justify-between gap-4 border-b border-neutral-100 pb-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-cyan-600">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">
                 Step 1 of 2 • Pre-Exam Check
               </p>
               <h1 className="text-2xl font-extrabold text-neutral-950 mt-1">
@@ -179,7 +179,7 @@ export default function SystemCheckPage() {
                 </p>
               )}
             </div>
-            <ShieldCheck className="w-8 h-8 text-cyan-600 shrink-0" />
+            <ShieldCheck className="w-8 h-8 text-[#4F46E5] shrink-0" />
           </div>
 
           {error && (
@@ -323,7 +323,7 @@ export default function SystemCheckPage() {
               type="button"
               onClick={handleProceed}
               disabled={!canProceed}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#0093B8] hover:bg-[#007B9E] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Proceed to Waiting Room
               <ArrowRight className="w-4 h-4" />

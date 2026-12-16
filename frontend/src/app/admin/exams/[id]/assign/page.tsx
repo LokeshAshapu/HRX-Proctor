@@ -200,7 +200,7 @@ export default function ExamAssignPage() {
               type="button"
               onClick={handleAssignAll}
               disabled={assigningAll || allCandidates.length === 0}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-60 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               {assigningAll ? 'Assigning...' : 'Assign All Approved'}
@@ -238,7 +238,7 @@ export default function ExamAssignPage() {
           {/* Available Candidates */}
           <div className="bg-white rounded-2xl border border-neutral-200 p-6 shadow-xs space-y-4">
             <h2 className="text-base font-bold text-neutral-950 flex items-center gap-2">
-              <Users className="w-4 h-4 text-cyan-600" />
+              <Users className="w-4 h-4 text-[#4F46E5]" />
               Available Candidates ({unassignedCandidates.length})
             </h2>
 

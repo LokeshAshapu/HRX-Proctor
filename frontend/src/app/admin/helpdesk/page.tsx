@@ -295,7 +295,7 @@ export default function AdminHelpDeskPage() {
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-8">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight flex items-center mb-1.5">
-              <LifeBuoy className="w-7 h-7 mr-2.5 text-cyan-600 shrink-0" /> Help Desk &amp; Support Inquiries
+              <LifeBuoy className="w-7 h-7 mr-2.5 text-[#4F46E5] shrink-0" /> Help Desk &amp; Support Inquiries
             </h1>
             <p className="text-neutral-500 text-sm">
               Review, manage, and respond to incoming technical support tickets sent from the candidate Contact Support Desk.

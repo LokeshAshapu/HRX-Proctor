@@ -443,7 +443,7 @@ export default function AdminExamsPage() {
           <div className="flex items-center gap-2 shrink-0">
             <button 
               onClick={handleOpenCreateModal}
-              className="px-4 py-2 bg-cyan-600 text-white font-semibold rounded-xl hover:bg-cyan-700 transition shadow-xs flex items-center text-xs cursor-pointer shrink-0 whitespace-nowrap"
+              className="px-4 py-2 bg-[#4F46E5] text-white font-semibold rounded-xl hover:bg-[#4338CA] transition shadow-xs flex items-center text-xs cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Plus className="w-4 h-4 mr-1.5" /> Create Exam
             </button>

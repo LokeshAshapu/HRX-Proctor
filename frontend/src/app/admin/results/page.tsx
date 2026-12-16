@@ -357,7 +357,7 @@ export default function AdminResultsPage() {
         <div className="max-w-7xl mx-auto w-full px-6 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           {/* Left: Page Title */}
           <div className="flex items-center space-x-3.5">
-            <div className="p-2 bg-[#ECFAFE] text-[#00AEDB] rounded-xl border border-cyan-100 shadow-2xs shrink-0">
+            <div className="p-2 bg-[#EEF2FF] text-[#4F46E5] rounded-xl border border-indigo-100 shadow-2xs shrink-0">
               <BarChart3 className="w-5 h-5" />
             </div>
             <div>
@@ -445,7 +445,7 @@ export default function AdminResultsPage() {
             onClick={() => setSelectedExamFilter('ALL')}
             className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               selectedExamFilter === 'ALL'
-                ? 'bg-[#00AEDB] text-white shadow-sm shadow-neutral-950/30'
+                ? 'bg-[#4F46E5] text-white shadow-sm shadow-neutral-950/30'
                 : 'bg-white text-neutral-600 border border-neutral-200 hover:bg-neutral-50'
             }`}
           >
@@ -457,7 +457,7 @@ export default function AdminResultsPage() {
               onClick={() => setSelectedExamFilter(ex.id)}
               className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 selectedExamFilter === ex.id
-                  ? 'bg-[#00AEDB] text-white shadow-sm shadow-neutral-950/30'
+                  ? 'bg-[#4F46E5] text-white shadow-sm shadow-neutral-950/30'
                   : 'bg-white text-neutral-600 border border-neutral-200 hover:bg-neutral-50'
               }`}
             >
@@ -778,7 +778,7 @@ export default function AdminResultsPage() {
             {/* Modal Body */}
             <div className="p-6 overflow-y-auto space-y-6 text-sm">
               {/* Score Highlight Header */}
-              <div className="bg-gradient-to-r from-[#00AEDB] to-[#0B1D36] text-white p-6 rounded-2xl flex items-center justify-between shadow-sm">
+              <div className="bg-gradient-to-r from-[#4F46E5] to-[#0B1D36] text-white p-6 rounded-2xl flex items-center justify-between shadow-sm">
                 <div>
                   <p className="text-xs font-bold text-neutral-200 uppercase tracking-wider mb-1">Final Result</p>
                   <div className="flex items-baseline space-x-3">

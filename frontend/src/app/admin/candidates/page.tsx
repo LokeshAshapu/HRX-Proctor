@@ -203,7 +203,7 @@ function CandidatesContent() {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight flex items-center">
-              <Users className="w-7 h-7 mr-2.5 text-cyan-600 shrink-0" /> Candidates Directory &amp; Approvals
+              <Users className="w-7 h-7 mr-2.5 text-[#4F46E5] shrink-0" /> Candidates Directory &amp; Approvals
             </h1>
             <p className="text-neutral-500 text-sm mt-1">
               Provision student accounts in bulk with strong auto-generated passwords, approve access, and manage assessments.
@@ -213,7 +213,7 @@ function CandidatesContent() {
           <button
             type="button"
             onClick={() => { setBulkError(null); setIsBulkOpen(true); }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-bold shadow-xs transition-colors shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-sm font-bold shadow-xs transition-colors shrink-0 cursor-pointer"
           >
             <MailPlus className="w-4 h-4" />
             Bulk Invite Students
@@ -436,7 +436,7 @@ function CandidatesContent() {
           <div className="bg-white rounded-2xl border border-neutral-200 max-w-lg w-full p-6 shadow-xl space-y-5">
             <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
               <h2 className="text-lg font-extrabold text-neutral-950 flex items-center gap-2">
-                <MailPlus className="w-5 h-5 text-cyan-600" />
+                <MailPlus className="w-5 h-5 text-[#4F46E5]" />
                 Bulk Invite Students
               </h2>
               <button
@@ -501,7 +501,7 @@ function CandidatesContent() {
                 <button
                   type="submit"
                   disabled={bulkSending}
-                  className="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {bulkSending ? 'Provisioning & Sending...' : 'Create Accounts & Send Emails'}
                 </button>

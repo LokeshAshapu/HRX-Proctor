@@ -627,7 +627,7 @@ export default function CandidateDashboard() {
                     <div className="space-y-2">
                       <Link 
                         href={`/candidate/exams/${exam.id}/system-check`}
-                        className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-[#00AEDB] hover:bg-[#0093B8] text-white shadow-md hover:shadow-lg hover:shadow-neutral-950/25 transition-all text-sm group cursor-pointer"
+                        className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-[#4F46E5] hover:bg-[#4F46E5] text-white shadow-md hover:shadow-lg hover:shadow-neutral-950/25 transition-all text-sm group cursor-pointer"
                       >
                         <span>Rewrite Examination</span>
                         <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
@@ -645,7 +645,7 @@ export default function CandidateDashboard() {
                     exam.attemptId ? (
                       <Link 
                         href={`/candidate/exams/${exam.id}/result/${exam.attemptId}`}
-                        className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-[#00AEDB] hover:bg-[#0093B8] text-white shadow-md hover:shadow-lg transition-all text-sm"
+                        className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-[#4F46E5] hover:bg-[#4F46E5] text-white shadow-md hover:shadow-lg transition-all text-sm"
                       >
                         View Result
                       </Link>
@@ -667,7 +667,7 @@ export default function CandidateDashboard() {
                       href={`/candidate/exams/${exam.id}/system-check`}
                       className={`flex items-center justify-center w-full py-3.5 rounded-xl font-bold transition-all ${
                         isAvailable 
-                          ? 'bg-[#00AEDB] text-white hover:bg-neutral-900 shadow-md hover:shadow-lg hover:shadow-neutral-950/20' 
+                          ? 'bg-[#4F46E5] text-white hover:bg-neutral-900 shadow-md hover:shadow-lg hover:shadow-neutral-950/20' 
                           : 'bg-white text-neutral-600 border border-neutral-300 hover:bg-neutral-50'
                       }`}
                     >
@@ -817,7 +817,7 @@ export default function CandidateDashboard() {
             <div className="flex items-center justify-end">
               <button
                 onClick={closeSubmissionModal}
-                className="w-full py-3.5 px-6 rounded-xl font-extrabold bg-[#00AEDB] hover:bg-[#0093B8] text-white shadow-md shadow-neutral-950/20 transition-all flex items-center justify-center space-x-2 text-sm cursor-pointer"
+                className="w-full py-3.5 px-6 rounded-xl font-extrabold bg-[#4F46E5] hover:bg-[#4F46E5] text-white shadow-md shadow-neutral-950/20 transition-all flex items-center justify-center space-x-2 text-sm cursor-pointer"
               >
                 <span>I Understand & Go to Dashboard</span>
                 <ArrowRight className="w-4 h-4" />

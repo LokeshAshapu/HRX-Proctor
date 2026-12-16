@@ -17,9 +17,9 @@ export default function BrandLogo({
   size = 'md',
 }: BrandLogoProps) {
   const heightClass = {
-    sm: 'h-7',
-    md: 'h-9',
-    lg: 'h-11',
+    sm: 'h-10',
+    md: 'h-12 sm:h-14',
+    lg: 'h-16',
   }[size];
 
   const isLight = variant === 'light';

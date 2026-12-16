@@ -25,8 +25,8 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "HRX Proctor — Secure Remote Proctoring Platform",
-  description: "Enterprise-grade online proctoring and examination integrity platform by HRX Tech Solutions.",
+  title: "HRXam — Online Exam Portal by HRX Tech Solutions",
+  description: "Online proctored examination portal by HRX Tech Solutions.",
   icons: {
     icon: "/favicon.ico",
   },

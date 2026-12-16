@@ -197,7 +197,7 @@ function LoginContent() {
           type="submit"
           disabled={loading}
           suppressHydrationWarning
-          className="w-full py-2.5 px-4 rounded-lg bg-[#00AEDB] hover:bg-[#0093B8] text-white text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#00AEDB] transition-colors disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+          className="w-full py-2.5 px-4 rounded-lg bg-[#0093B8] hover:bg-[#007B9E] text-white text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#00AEDB] transition-colors disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
         >
           {loading ? 'Signing in...' : 'Login'}
         </button>

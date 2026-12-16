@@ -445,7 +445,7 @@ export default function AdminResultsPage() {
             onClick={() => setSelectedExamFilter('ALL')}
             className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               selectedExamFilter === 'ALL'
-                ? 'bg-neutral-950 text-white shadow-sm shadow-neutral-950/30'
+                ? 'bg-[#00AEDB] text-white shadow-sm shadow-neutral-950/30'
                 : 'bg-white text-neutral-600 border border-neutral-200 hover:bg-neutral-50'
             }`}
           >
@@ -457,7 +457,7 @@ export default function AdminResultsPage() {
               onClick={() => setSelectedExamFilter(ex.id)}
               className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 selectedExamFilter === ex.id
-                  ? 'bg-neutral-950 text-white shadow-sm shadow-neutral-950/30'
+                  ? 'bg-[#00AEDB] text-white shadow-sm shadow-neutral-950/30'
                   : 'bg-white text-neutral-600 border border-neutral-200 hover:bg-neutral-50'
               }`}
             >

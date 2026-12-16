@@ -141,7 +141,7 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col font-sans bg-white text-neutral-900 scroll-smooth">
       {/* Fixed Top Frosted Ice-Blue Navbar */}
       <header className="fixed top-0 inset-x-0 z-50 bg-[#ECFAFE]/90 backdrop-blur-md border-b border-cyan-100">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-6 h-20 flex items-center justify-between">
           <Link href="/" className="hover:opacity-95 transition-opacity">
             <BrandLogo size="md" variant="dark" />
           </Link>
@@ -158,7 +158,7 @@ export default function LandingPage() {
 
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#00AEDB] hover:bg-[#0093B8] text-white text-xs font-bold shadow-xs transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0093B8] hover:bg-[#007B9E] text-white text-xs font-bold shadow-xs transition-colors"
             >
               <span>Login</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -181,6 +181,8 @@ export default function LandingPage() {
 
             {/* Working Quick Email Form -> navigates to /login with email prefilled */}
             <form
+              action="/login"
+              method="GET"
               onSubmit={(e) => {
                 e.preventDefault();
                 const trimmed = quickEmail.trim();
@@ -190,6 +192,7 @@ export default function LandingPage() {
             >
               <input
                 type="email"
+                name="email"
                 value={quickEmail}
                 onChange={(e) => setQuickEmail(e.target.value)}
                 placeholder="Sign in with your invited email"
@@ -198,7 +201,7 @@ export default function LandingPage() {
               />
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-md bg-[#00AEDB] hover:bg-[#0093B8] text-white text-xs font-bold shadow-sm transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-6 py-2.5 rounded-md bg-[#0093B8] hover:bg-[#007B9E] text-white text-xs font-bold shadow-sm transition-colors inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Go</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -549,7 +552,7 @@ export default function LandingPage() {
                   <button
                     type="submit"
                     disabled={supportSending}
-                    className="w-full py-2.5 px-4 rounded-lg bg-[#00AEDB] hover:bg-[#0093B8] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                    className="w-full py-2.5 px-4 rounded-lg bg-[#0093B8] hover:bg-[#007B9E] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
                   >
                     {supportSending ? (
                       <>

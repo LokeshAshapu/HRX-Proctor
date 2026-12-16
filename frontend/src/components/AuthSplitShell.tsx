@@ -90,7 +90,7 @@ export default function AuthSplitShell({
               <img
                 src="/images/hrx-tech-solutions-logo.png"
                 alt="HRX Tech Solutions"
-                className="h-6 w-auto object-contain"
+                className="h-9 w-auto object-contain"
               />
             </div>
           </div>

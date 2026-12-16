@@ -239,7 +239,7 @@ export default function ResultsVerificationPage() {
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-8">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight flex items-center mb-1.5">
-              <FileText className="w-7 h-7 mr-2.5 text-[#4F46E5] shrink-0" /> Results &amp; Verification
+              <FileText className="w-7 h-7 mr-2.5 text-[#0072B1] shrink-0" /> Results &amp; Verification
             </h1>
             <p className="text-neutral-500 text-sm">
               Verify candidate exam results, submitted answers, and assessment integrity records

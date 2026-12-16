@@ -84,7 +84,7 @@ export default function AdminSidebar() {
 
   const sidebarContent = (
     <>
-      <div className="p-5 border-b border-indigo-100 shrink-0 flex items-center justify-between">
+      <div className="p-5 border-b border-[#DDF0FA] shrink-0 flex items-center justify-between">
         <Link href="/admin/monitoring" className="hover:opacity-95 transition-opacity block">
           <BrandLogo size="md" variant="dark" />
         </Link>
@@ -119,8 +119,8 @@ export default function AdminSidebar() {
               href={item.href}
               className={`px-4 py-2.5 rounded-xl transition-all flex items-center justify-between text-xs sm:text-sm ${
                 isActive
-                  ? 'bg-[#4F46E5] text-white font-bold shadow-xs'
-                  : 'text-neutral-700 hover:text-[#4F46E5] hover:bg-white font-semibold'
+                  ? 'bg-[#0072B1] text-white font-bold shadow-xs'
+                  : 'text-neutral-700 hover:text-[#0072B1] hover:bg-white font-semibold'
               }`}
             >
               <div className="flex items-center min-w-0">
@@ -134,7 +134,7 @@ export default function AdminSidebar() {
               {badgeCount > 0 && (
                 <span
                   className={`text-[11px] font-bold px-2 py-0.5 rounded-full ml-2 shrink-0 ${
-                    isActive ? 'bg-white text-[#4F46E5]' : 'bg-[#4F46E5] text-white'
+                    isActive ? 'bg-white text-[#0072B1]' : 'bg-[#0072B1] text-white'
                   }`}
                 >
                   {badgeCount}
@@ -146,9 +146,9 @@ export default function AdminSidebar() {
       </nav>
 
       {/* Sidebar Footer: Admin Profile & Sign Out */}
-      <div className="p-4 border-t border-indigo-100 shrink-0 space-y-3 bg-white/70">
+      <div className="p-4 border-t border-[#DDF0FA] shrink-0 space-y-3 bg-white/70">
         <div className="flex items-center space-x-2.5">
-          <div className="w-9 h-9 rounded-full bg-[#4F46E5] text-white flex items-center justify-center font-bold text-xs shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[#0072B1] text-white flex items-center justify-center font-bold text-xs shrink-0">
             {initials}
           </div>
           <div className="min-w-0 flex-1">
@@ -163,7 +163,7 @@ export default function AdminSidebar() {
         <button
           type="button"
           onClick={handleSignOut}
-          className="w-full inline-flex items-center justify-center space-x-2 px-3 py-2 bg-white hover:bg-rose-50 text-neutral-700 hover:text-rose-600 rounded-xl text-xs font-bold transition-all border border-indigo-100 hover:border-rose-200 cursor-pointer"
+          className="w-full inline-flex items-center justify-center space-x-2 px-3 py-2 bg-white hover:bg-rose-50 text-neutral-700 hover:text-rose-600 rounded-xl text-xs font-bold transition-all border border-[#DDF0FA] hover:border-rose-200 cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>Sign Out</span>
@@ -178,7 +178,7 @@ export default function AdminSidebar() {
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="md:hidden fixed bottom-5 right-5 z-40 p-3.5 rounded-full bg-[#4F46E5] text-white shadow-lg border border-indigo-300 hover:bg-[#4F46E5]"
+        className="md:hidden fixed bottom-5 right-5 z-40 p-3.5 rounded-full bg-[#0072B1] text-white shadow-lg border border-[#B6DDF2] hover:bg-[#0072B1]"
         aria-label="Open admin navigation"
       >
         <Menu className="w-5 h-5" />
@@ -191,14 +191,14 @@ export default function AdminSidebar() {
             className="fixed inset-0 bg-black/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative w-64 max-w-[80vw] bg-[#EEF2FF] text-neutral-900 border-r border-indigo-100 flex flex-col h-full shadow-xl z-10">
+          <aside className="relative w-64 max-w-[80vw] bg-[#EEF6FB] text-neutral-900 border-r border-[#DDF0FA] flex flex-col h-full shadow-xl z-10">
             {sidebarContent}
           </aside>
         </div>
       )}
 
       {/* Desktop Fixed Sidebar */}
-      <aside className="w-64 bg-[#EEF2FF] text-neutral-900 border-r border-indigo-100 hidden md:flex flex-col shadow-2xs z-30 fixed inset-y-0 left-0 shrink-0">
+      <aside className="w-64 bg-[#EEF6FB] text-neutral-900 border-r border-[#DDF0FA] hidden md:flex flex-col shadow-2xs z-30 fixed inset-y-0 left-0 shrink-0">
         {sidebarContent}
       </aside>
     </>

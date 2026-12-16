@@ -1181,7 +1181,7 @@ export default function CandidateExamRecordsPage() {
               onClick={() => setStatusFilter('ALL')}
               className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                 statusFilter === 'ALL' 
-                  ? 'bg-[#4F46E5] text-white shadow-sm font-bold' 
+                  ? 'bg-[#0072B1] text-white shadow-sm font-bold' 
                   : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50'
               }`}
             >
@@ -1191,7 +1191,7 @@ export default function CandidateExamRecordsPage() {
               onClick={() => setStatusFilter('IN_PROGRESS')}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center whitespace-nowrap cursor-pointer ${
                 statusFilter === 'IN_PROGRESS' 
-                  ? 'bg-[#4F46E5] text-white shadow-sm font-bold' 
+                  ? 'bg-[#0072B1] text-white shadow-sm font-bold' 
                   : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50'
               }`}
             >
@@ -1443,7 +1443,7 @@ export default function CandidateExamRecordsPage() {
                         }}
                         className={`w-full py-2.5 px-3 rounded-xl font-extrabold text-xs flex items-center justify-center transition-all border shadow-2xs whitespace-nowrap group/btn ${
                           isSelected
-                            ? 'bg-[#4F46E5] text-white border-neutral-950 shadow-md ring-2 ring-neutral-950/20'
+                            ? 'bg-[#0072B1] text-white border-neutral-950 shadow-md ring-2 ring-neutral-950/20'
                             : 'bg-neutral-100/80 hover:bg-neutral-950 text-neutral-950 hover:text-white border-neutral-200 hover:border-neutral-950'
                         }`}
                       >
@@ -1739,7 +1739,7 @@ export default function CandidateExamRecordsPage() {
                   </p>
                   <Link
                     href={`/admin/results?search=${encodeURIComponent(selectedCandidate.name || selectedCandidate.email || '')}`}
-                    className="flex items-center justify-center p-2.5 bg-[#4F46E5] hover:bg-[#4F46E5] text-white rounded-xl text-xs font-bold transition shadow-xs"
+                    className="flex items-center justify-center p-2.5 bg-[#0072B1] hover:bg-[#0072B1] text-white rounded-xl text-xs font-bold transition shadow-xs"
                   >
                     <span>Open in Results & Verification Portal</span>
                     <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
@@ -1760,7 +1760,7 @@ export default function CandidateExamRecordsPage() {
                   <button
                     onClick={() => handleAllowRewrite(selectedCandidate.examId, selectedCandidate.id, selectedCandidate.name)}
                     disabled={rewritingCandidateId === selectedCandidate.id}
-                    className="w-full flex items-center justify-center p-2.5 bg-[#4F46E5] hover:bg-[#4F46E5] text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+                    className="w-full flex items-center justify-center p-2.5 bg-[#0072B1] hover:bg-[#0072B1] text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${rewritingCandidateId === selectedCandidate.id ? 'animate-spin' : ''}`} />
                     <span>Authorize Examination Re-write</span>

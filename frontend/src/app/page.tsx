@@ -148,17 +148,17 @@ export default function LandingPage() {
 
           <div className="flex items-center gap-5 sm:gap-7">
             <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-slate-600">
-              <Link href="#how-it-works" className="hover:text-[#4F46E5] transition-colors">
+              <Link href="#how-it-works" className="hover:text-[#0072B1] transition-colors">
                 How it works
               </Link>
-              <Link href="#support" className="hover:text-[#4F46E5] transition-colors">
+              <Link href="#support" className="hover:text-[#0072B1] transition-colors">
                 Support
               </Link>
             </nav>
 
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0F172A] hover:bg-[#4F46E5] text-white text-xs font-bold shadow-xs transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0F172A] hover:bg-[#0072B1] text-white text-xs font-bold shadow-xs transition-colors"
             >
               <span>Login</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -168,12 +168,12 @@ export default function LandingPage() {
       </header>
 
       {/* 1. Full-Viewport Assessment Hero Section */}
-      <section className="min-h-screen flex items-center pt-20 pb-12 px-6 bg-gradient-to-b from-[#F8FAFC] via-[#EEF2FF]/65 to-[#E2E8F0]/50 rounded-b-[48px] border-b border-slate-200 relative overflow-hidden">
+      <section className="min-h-screen flex items-center pt-20 pb-12 px-6 bg-gradient-to-b from-[#F8FAFC] via-[#EEF6FB]/65 to-[#E2E8F0]/50 rounded-b-[48px] border-b border-slate-200 relative overflow-hidden">
         <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-5">
             <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A] leading-[1.12]">
               Your Online <br />
-              <span className="text-[#4F46E5]">Testing Partner</span>
+              <span className="text-[#0072B1]">Testing Partner</span>
             </h1>
             <p className="text-sm sm:text-base text-neutral-600 max-w-md leading-relaxed">
               Online exam system for all your testing needs — bulk email onboarding, AI proctoring, instant post-submission results, and ranked Excel exports.
@@ -197,11 +197,11 @@ export default function LandingPage() {
                 onChange={(e) => setQuickEmail(e.target.value)}
                 placeholder="Sign in with your invited email"
                 aria-label="Invited email address"
-                className="flex-1 min-w-[200px] bg-white border border-slate-200 rounded-md px-4 py-2.5 text-xs text-[#0F172A] placeholder:text-slate-500 shadow-2xs focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/20"
+                className="flex-1 min-w-[200px] bg-white border border-slate-200 rounded-md px-4 py-2.5 text-xs text-[#0F172A] placeholder:text-slate-500 shadow-2xs focus:outline-none focus:border-[#0072B1] focus:ring-2 focus:ring-[#0072B1]/20"
               />
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-md bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold shadow-sm transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-6 py-2.5 rounded-md bg-[#0072B1] hover:bg-[#005A8D] text-white text-xs font-bold shadow-sm transition-colors inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Go</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -221,7 +221,7 @@ export default function LandingPage() {
               </div>
 
               <div className="hidden sm:flex items-center gap-2.5 absolute -left-4 top-12 bg-white rounded-xl px-3.5 py-2.5 shadow-lg border border-slate-200">
-                <span className="w-7 h-7 rounded-lg bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center">
+                <span className="w-7 h-7 rounded-lg bg-[#EEF6FB] text-[#0072B1] flex items-center justify-center">
                   <Camera className="w-4 h-4" />
                 </span>
                 <div className="text-[11px] leading-tight">
@@ -258,12 +258,12 @@ export default function LandingPage() {
       <section className="py-20 px-6 bg-white">
         <div className="max-w-5xl mx-auto text-center">
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
-            Loved by <span className="text-[#4F46E5]">1000+</span> Students and Faculty
+            Loved by <span className="text-[#0072B1]">1000+</span> Students and Faculty
           </h2>
 
           <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-10">
             <div className="flex flex-col items-center text-center space-y-3">
-              <div className="w-20 h-20 rounded-2xl bg-[#EEF2FF] border border-indigo-100 text-[#4F46E5] flex items-center justify-center">
+              <div className="w-20 h-20 rounded-2xl bg-[#EEF6FB] border border-[#DDF0FA] text-[#0072B1] flex items-center justify-center">
                 <MonitorCheck className="w-9 h-9 stroke-[1.5]" />
               </div>
               <h3 className="text-base font-extrabold text-[#0F172A]">Easy to learn &amp; use</h3>
@@ -299,7 +299,7 @@ export default function LandingPage() {
       <section className="py-16 px-6 bg-white">
         <div className="max-w-4xl mx-auto text-center">
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
-            Get easily started in <span className="text-[#4F46E5]">3 simple steps</span>
+            Get easily started in <span className="text-[#0072B1]">3 simple steps</span>
           </h2>
 
           <div className="mt-12 relative grid grid-cols-1 sm:grid-cols-3 gap-8 items-start">
@@ -328,7 +328,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] tracking-tight">
-              How <span className="text-[#4F46E5]">HRXam</span> Works
+              How <span className="text-[#0072B1]">HRXam</span> Works
             </h2>
             <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto mt-3 leading-relaxed">
               HRXam is a next-generation remote proctoring platform by HRX Tech Solutions designed to ensure fair, cheat-resistant examinations using real-time browser security, computer vision, and instant score delivery.
@@ -338,7 +338,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="bg-white p-7 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
               <div>
-                <div className="w-12 h-12 bg-[#EEF2FF] text-[#4F46E5] border border-indigo-100 rounded-xl flex items-center justify-center mb-5">
+                <div className="w-12 h-12 bg-[#EEF6FB] text-[#0072B1] border border-[#DDF0FA] rounded-xl flex items-center justify-center mb-5">
                   <UserCheck className="w-6 h-6" />
                 </div>
                 <h3 className="font-extrabold text-[#0F172A] mb-2 text-lg">
@@ -386,7 +386,7 @@ export default function LandingPage() {
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-12">
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] tracking-tight">
-              How Can We <span className="text-[#4F46E5]">Assist You?</span>
+              How Can We <span className="text-[#0072B1]">Assist You?</span>
             </h2>
             <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto mt-3 leading-relaxed">
               Find immediate answers for camera setup, fullscreen permissions, and exam troubleshooting, or reach our technical support desk directly below.
@@ -396,7 +396,7 @@ export default function LandingPage() {
           {/* 3 Quick Diagnostic Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-14">
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs">
-              <div className="w-10 h-10 bg-[#EEF2FF] text-[#4F46E5] border border-indigo-100 rounded-xl flex items-center justify-center mb-4">
+              <div className="w-10 h-10 bg-[#EEF6FB] text-[#0072B1] border border-[#DDF0FA] rounded-xl flex items-center justify-center mb-4">
                 <Camera className="w-5 h-5" />
               </div>
               <h3 className="text-base font-extrabold text-[#0F172A] mb-1.5">Webcam &amp; Audio Check</h3>
@@ -430,7 +430,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-6 space-y-4">
               <h3 className="text-lg font-extrabold text-[#0F172A] flex items-center gap-2">
-                <HelpCircle className="w-5 h-5 text-[#4F46E5]" />
+                <HelpCircle className="w-5 h-5 text-[#0072B1]" />
                 <span>Frequently Asked Questions</span>
               </h3>
               <div className="divide-y divide-sky-100 border border-cyan-100 rounded-2xl bg-[#ECFAFE]/40 px-5">
@@ -552,7 +552,7 @@ export default function LandingPage() {
                   <button
                     type="submit"
                     disabled={supportSending}
-                    className="w-full py-2.5 px-4 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                    className="w-full py-2.5 px-4 rounded-lg bg-[#0072B1] hover:bg-[#005A8D] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
                   >
                     {supportSending ? (
                       <>
@@ -577,7 +577,7 @@ export default function LandingPage() {
       <section className="py-16 px-6 bg-[#F8FAFC] border-t border-slate-200">
         <div className="max-w-2xl mx-auto text-center space-y-6">
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
-            Trusted by our <span className="text-[#4F46E5]">students</span>
+            Trusted by our <span className="text-[#0072B1]">students</span>
           </h2>
 
           <div
@@ -586,7 +586,7 @@ export default function LandingPage() {
             className="bg-white border border-slate-200 shadow-xs rounded-2xl p-7 text-left space-y-5 transition-all duration-500"
           >
             <div key={storyIdx} className="flex items-start gap-3 animate-in fade-in duration-500">
-              <Quote className="w-6 h-6 text-[#4F46E5] shrink-0 mt-0.5" />
+              <Quote className="w-6 h-6 text-[#0072B1] shrink-0 mt-0.5" />
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {currentStory.quote}
               </p>
@@ -614,7 +614,7 @@ export default function LandingPage() {
                     setStoryIdx((i) => (i - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)
                   }
                   aria-label="Previous testimonial"
-                  className="p-1.5 rounded-lg hover:bg-slate-50 text-slate-500 hover:text-[#4F46E5] cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-50 text-slate-500 hover:text-[#0072B1] cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                 </button>
@@ -626,7 +626,7 @@ export default function LandingPage() {
                   type="button"
                   onClick={() => setStoryIdx((i) => (i + 1) % TESTIMONIALS.length)}
                   aria-label="Next testimonial"
-                  className="p-1.5 rounded-lg hover:bg-slate-50 text-slate-500 hover:text-[#4F46E5] cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-50 text-slate-500 hover:text-[#0072B1] cursor-pointer"
                 >
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
@@ -650,12 +650,12 @@ export default function LandingPage() {
             <p className="font-extrabold text-[#0F172A]">HRXam</p>
             <ul className="space-y-2 text-slate-600">
               <li>
-                <Link href="#how-it-works" className="hover:text-[#4F46E5] transition-colors">
+                <Link href="#how-it-works" className="hover:text-[#0072B1] transition-colors">
                   How it works
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="hover:text-[#4F46E5] transition-colors">
+                <Link href="/login" className="hover:text-[#0072B1] transition-colors">
                   Portal Login
                 </Link>
               </li>
@@ -666,12 +666,12 @@ export default function LandingPage() {
             <p className="font-extrabold text-[#0F172A]">Support</p>
             <ul className="space-y-2 text-slate-600">
               <li>
-                <Link href="#support" className="hover:text-[#4F46E5] transition-colors">
+                <Link href="#support" className="hover:text-[#0072B1] transition-colors">
                   Help Center
                 </Link>
               </li>
               <li>
-                <Link href="#support" className="hover:text-[#4F46E5] transition-colors">
+                <Link href="#support" className="hover:text-[#0072B1] transition-colors">
                   Camera &amp; Mic Guide
                 </Link>
               </li>

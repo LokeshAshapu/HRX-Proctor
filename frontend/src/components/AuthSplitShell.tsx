@@ -20,7 +20,7 @@ export default function AuthSplitShell({
   imageSrc = '/images/login-hero.jpg',
 }: AuthSplitShellProps) {
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-[#F8FAFC] via-[#EEF2FF]/70 to-[#E2E8F0] relative overflow-hidden flex items-center justify-center p-4 sm:p-8 font-sans">
+    <div className="min-h-screen w-full bg-gradient-to-br from-[#F8FAFC] via-[#EEF6FB]/70 to-[#E2E8F0] relative overflow-hidden flex items-center justify-center p-4 sm:p-8 font-sans">
       {/* Decorative editorial geometric rings */}
       <div
         aria-hidden="true"
@@ -28,7 +28,7 @@ export default function AuthSplitShell({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-16 right-12 w-72 h-72 rounded-full border-[32px] border-[#4F46E5]/10"
+        className="pointer-events-none absolute -top-16 right-12 w-72 h-72 rounded-full border-[32px] border-[#0072B1]/10"
       />
       <div
         aria-hidden="true"
@@ -56,7 +56,7 @@ export default function AuthSplitShell({
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/90 via-[#0F172A]/35 to-[#4F46E5]/25"
+              className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/90 via-[#0F172A]/35 to-[#0072B1]/25"
             />
 
             <div className="relative z-10">
@@ -86,7 +86,7 @@ export default function AuthSplitShell({
             <div className="my-auto w-full max-w-sm mx-auto">{children}</div>
 
             <div className="pt-8 mt-6 flex items-center justify-center sm:justify-start gap-2.5">
-              <span className="text-xs font-semibold text-[#4F46E5]">Powered by</span>
+              <span className="text-xs font-semibold text-[#0072B1]">Powered by</span>
               <img
                 src="/images/hrx-tech-solutions-logo.png"
                 alt="HRX Tech Solutions"

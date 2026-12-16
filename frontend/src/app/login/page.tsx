@@ -107,7 +107,7 @@ function LoginContent() {
           Login
         </h1>
         <p className="mt-1.5 text-xs sm:text-sm text-neutral-500 leading-relaxed">
-          Sign in with your HRXam account Ã¢â‚¬â€ you will be routed to your role workspace automatically.
+          Sign in with your HRXam account — you will be routed to your role workspace automatically.
         </p>
       </div>
 

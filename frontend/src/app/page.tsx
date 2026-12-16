@@ -57,7 +57,7 @@ const FAQS = [
   },
   {
     q: 'When do candidates see their results?',
-    a: 'Immediately after clicking Submit, candidates see their score, percentage, pass/fail status, and question-by-question breakdown Ã¢â‚¬â€ and receive the same summary via email.',
+    a: 'Immediately after clicking Submit, candidates see their score, percentage, pass/fail status, and question-by-question breakdown — and receive the same summary via email.',
   },
   {
     q: 'How can administrators export ranked results?',
@@ -176,7 +176,7 @@ export default function LandingPage() {
               <span className="text-[#00AEDB]">Testing Partner</span>
             </h1>
             <p className="text-sm sm:text-base text-neutral-600 max-w-md leading-relaxed">
-              Online exam system for all your testing needs Ã¢â‚¬â€ bulk email onboarding, AI proctoring, instant post-submission results, and ranked Excel exports.
+              Online exam system for all your testing needs — bulk email onboarding, AI proctoring, instant post-submission results, and ranked Excel exports.
             </p>
 
             {/* Working Quick Email Form -> navigates to /login with email prefilled */}
@@ -320,7 +320,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4. How HRXam Works Ã¢â‚¬â€ Integrity Architecture */}
+      {/* 4. How HRXam Works — Integrity Architecture */}
       <section id="how-it-works" className="py-20 px-6 bg-[#ECFAFE]/50 border-y border-cyan-100 scroll-mt-16">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-12">

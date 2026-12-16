@@ -260,7 +260,7 @@ export default function ExamAttemptPage() {
     }
   }, [loading, streamReady]);
 
-  // Countdown timer Ã¢â‚¬â€ exam ONLY ends on timer expiry or manual submit
+  // Countdown timer — exam ONLY ends on timer expiry or manual submit
   useEffect(() => {
     if (secondsLeft === null) return;
     if (secondsLeft <= 0) {
@@ -960,7 +960,7 @@ export default function ExamAttemptPage() {
                     <p className="text-amber-900">{n.reason}</p>
                     {n.capturedImage && (
                       <p className="text-[10px] font-semibold text-amber-700">
-                        Snapshot captured Ã¢â‚¬Â¢ Exam continues
+                        Snapshot captured • Exam continues
                       </p>
                     )}
                   </div>

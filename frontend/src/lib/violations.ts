@@ -118,6 +118,27 @@ export const VIOLATION_DETAILS: Record<string, ViolationExplanation> = {
     ruleBreached: 'Prohibited Device Rule: No secondary electronic devices are permitted during test sessions.',
     defaultSeverity: 'CRITICAL',
     category: 'DEVICE_INTEGRITY'
+  },
+  PROCTOR_CAMERA_INTERRUPTED: {
+    title: 'Webcam Stream Disconnected',
+    actionDone: 'The candidate webcam video stream was disconnected, covered, or revoked during the active examination.',
+    ruleBreached: 'Continuous Video Telemetry: Webcam must remain connected and unobstructed until submission.',
+    defaultSeverity: 'CRITICAL',
+    category: 'DEVICE_INTEGRITY'
+  },
+  DEVTOOLS_ATTEMPT: {
+    title: 'Prohibited System / DevTools Shortcut',
+    actionDone: 'Candidate pressed a prohibited browser developer tools or screen-capture shortcut during the examination.',
+    ruleBreached: 'Browser Sandbox Integrity: Developer tools and screen-capture shortcuts are strictly prohibited.',
+    defaultSeverity: 'HIGH',
+    category: 'BROWSER_SECURITY'
+  },
+  VOICE_DETECTED: {
+    title: 'External Voice / Background Audio Detected',
+    actionDone: 'Sustained external speech or suspicious background audio was detected by the examination microphone.',
+    ruleBreached: 'Silent Environment Policy: No external conversations or audio assistance are permitted during the exam.',
+    defaultSeverity: 'HIGH',
+    category: 'AI_VISION'
   }
 };
 

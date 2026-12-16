@@ -27,7 +27,16 @@ interface ProctoringNotice {
   capturedImage: boolean;
 }
 
-const PROHIBITED_LABELS = new Set(['cell phone', 'laptop', 'tv', 'remote', 'book']);
+const PROHIBITED_OBJECT_RULES: Record<
+  string,
+  { minScore: number; type: string; severity: 'HIGH' | 'CRITICAL' }
+> = {
+  'cell phone': { minScore: 0.28, type: 'MOBILE_PHONE_DETECTED', severity: 'CRITICAL' },
+  remote: { minScore: 0.30, type: 'ELECTRONIC_DEVICE_DETECTED', severity: 'CRITICAL' },
+  laptop: { minScore: 0.38, type: 'ELECTRONIC_DEVICE_DETECTED', severity: 'CRITICAL' },
+  tv: { minScore: 0.38, type: 'ELECTRONIC_DEVICE_DETECTED', severity: 'CRITICAL' },
+  book: { minScore: 0.42, type: 'PROHIBITED_OBJECT', severity: 'HIGH' },
+};
 
 export default function ExamAttemptPage() {
   const params = useParams();
@@ -258,7 +267,24 @@ export default function ExamAttemptPage() {
       video.srcObject = stream;
       video.play().catch(() => {});
     }
-  }, [loading, streamReady]);
+    const videoTrack = stream?.getVideoTracks?.()[0];
+    const onTrackEnded = () => {
+      setStreamReady(false);
+      if (!submitting) {
+        reportViolation(
+          'PROCTOR_CAMERA_INTERRUPTED',
+          'CRITICAL',
+          'Webcam stream was disconnected or interrupted during the exam.',
+          'SYSTEM',
+          10000
+        );
+      }
+    };
+    videoTrack?.addEventListener('ended', onTrackEnded);
+    return () => {
+      videoTrack?.removeEventListener('ended', onTrackEnded);
+    };
+  }, [loading, reportViolation, streamReady, submitting]);
 
   // Countdown timer — exam ONLY ends on timer expiry or manual submit
   useEffect(() => {
@@ -328,15 +354,63 @@ export default function ExamAttemptPage() {
         6000
       );
     };
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+      reportViolation(
+        'COPY_PASTE_ATTEMPT',
+        'LOW',
+        'Right-click context menu is disabled during the examination.',
+        'BROWSER',
+        8000
+      );
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const key = e.key?.toLowerCase();
+      const isDevTools =
+        key === 'f12' ||
+        key === 'printscreen' ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'i' || key === 'j' || key === 'c')) ||
+        ((e.ctrlKey || e.metaKey) && key === 'u');
+      if (isDevTools) {
+        e.preventDefault();
+        reportViolation(
+          'DEVTOOLS_ATTEMPT',
+          'HIGH',
+          `Prohibited shortcut or capture key (${e.key}) pressed during the examination.`,
+          'BROWSER',
+          8000
+        );
+      }
+    };
+    const checkMultiDisplay = () => {
+      if (typeof window !== 'undefined' && (window.screen as any)?.isExtended) {
+        reportViolation(
+          'UNAUTHORIZED_DEVICE',
+          'CRITICAL',
+          'Extended or secondary display monitor detected during the examination.',
+          'SYSTEM',
+          20000
+        );
+      }
+    };
+    checkMultiDisplay();
+    const screenObj = typeof window !== 'undefined' ? (window.screen as any) : null;
+    screenObj?.addEventListener?.('change', checkMultiDisplay);
+
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('blur', onBlur);
     document.addEventListener('copy', onCopyOrPaste);
     document.addEventListener('paste', onCopyOrPaste);
+    document.addEventListener('contextmenu', onContextMenu);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
+      screenObj?.removeEventListener?.('change', checkMultiDisplay);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('copy', onCopyOrPaste);
       document.removeEventListener('paste', onCopyOrPaste);
+      document.removeEventListener('contextmenu', onContextMenu);
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, [attemptId, loading, reportViolation]);
 
@@ -344,10 +418,21 @@ export default function ExamAttemptPage() {
   useEffect(() => {
     if (!micActive || !streamRef.current || loading) return;
     let intervalId: any;
+    let resumeAudio: (() => void) | null = null;
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       const ctx = new AudioCtx();
       audioCtxRef.current = ctx;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      resumeAudio = () => {
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+      };
+      window.addEventListener('pointerdown', resumeAudio, { once: true });
+      window.addEventListener('keydown', resumeAudio, { once: true });
       const src = ctx.createMediaStreamSource(streamRef.current);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 1024;
@@ -385,6 +470,10 @@ export default function ExamAttemptPage() {
     }
     return () => {
       if (intervalId) clearInterval(intervalId);
+      if (resumeAudio) {
+        window.removeEventListener('pointerdown', resumeAudio);
+        window.removeEventListener('keydown', resumeAudio);
+      }
     };
   }, [loading, micActive, reportViolation]);
 
@@ -400,7 +489,7 @@ export default function ExamAttemptPage() {
       try {
         const vision = await import('@mediapipe/tasks-vision');
         const fileset = await vision.FilesetResolver.forVisionTasks(
-          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm'
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.1.0/wasm'
         );
         if (cancelled) return;
 
@@ -411,7 +500,8 @@ export default function ExamAttemptPage() {
                 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',
               delegate: 'GPU',
             },
-            scoreThreshold: 0.45,
+            scoreThreshold: 0.28,
+            maxResults: 8,
             runningMode: 'VIDEO',
           }).catch(() =>
             vision.ObjectDetector.createFromOptions(fileset, {
@@ -420,7 +510,8 @@ export default function ExamAttemptPage() {
                   'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite',
                 delegate: 'CPU',
               },
-              scoreThreshold: 0.45,
+              scoreThreshold: 0.28,
+              maxResults: 8,
               runningMode: 'VIDEO',
             }).catch(() => null)
           ),
@@ -465,12 +556,13 @@ export default function ExamAttemptPage() {
               for (const det of detections) {
                 const cat = det.categories?.[0];
                 const label = String(cat?.categoryName || '').toLowerCase();
-                const score = Math.round((cat?.score || 0) * 100);
-                if (PROHIBITED_LABELS.has(label)) {
-                  const vType = label === 'cell phone' ? 'MOBILE_PHONE_DETECTED' : 'PROHIBITED_OBJECT';
+                const rawScore = Number(cat?.score || 0);
+                const score = Math.round(rawScore * 100);
+                const rule = PROHIBITED_OBJECT_RULES[label];
+                if (rule && rawScore >= rule.minScore) {
                   reportViolation(
-                    vType,
-                    'CRITICAL',
+                    rule.type,
+                    rule.severity,
                     `Prohibited electronic device or item detected (${label}, ${score}% confidence).`,
                     'AI',
                     7000
@@ -504,9 +596,9 @@ export default function ExamAttemptPage() {
               }
             } catch {}
           }
-        }, 2000);
-      } catch {
-        // AI model CDN unavailable; browser + audio proctoring remains active
+        }, 1500);
+      } catch (err) {
+        console.warn('[ProctorAI] Vision model initialization failed:', err);
       }
     }
 

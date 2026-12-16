@@ -15,6 +15,7 @@ import {
   Maximize2,
   AlertTriangle,
   ShieldAlert,
+  Check,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import api from '@/lib/api';
@@ -49,6 +50,7 @@ export default function ExamAttemptPage() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const lastViolationAtRef = useRef<Record<string, number>>({});
   const wasFullscreenRef = useRef(false);
+  const saveDebounceRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const [exam, setExam] = useState<any>(null);
   const [questions, setQuestions] = useState<any[]>([]);
@@ -637,18 +639,28 @@ export default function ExamAttemptPage() {
     };
   }, [attemptId, loading, reportViolation]);
 
-  const saveAnswer = async (questionId: string, value: any, markReview?: boolean) => {
+  const saveAnswer = async (questionId: string, value: any, markReview?: boolean, debounceMs = 0) => {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
     if (markReview !== undefined) {
       setFlagged((prev) => ({ ...prev, [questionId]: markReview }));
     }
-    try {
-      await api.post(`/candidate/attempts/${attemptId}/answers`, {
-        questionId,
-        answerValue: value,
-        isMarkedForReview: markReview ?? flagged[questionId] ?? false,
-      });
-    } catch {}
+    const persist = async () => {
+      try {
+        await api.post(`/candidate/attempts/${attemptId}/answers`, {
+          questionId,
+          answerValue: value,
+          isMarkedForReview: markReview ?? flagged[questionId] ?? false,
+        });
+      } catch {}
+    };
+    if (saveDebounceRef.current[questionId]) {
+      clearTimeout(saveDebounceRef.current[questionId]);
+    }
+    if (debounceMs > 0) {
+      saveDebounceRef.current[questionId] = setTimeout(persist, debounceMs);
+    } else {
+      await persist();
+    }
   };
 
   const formatTime = (secs: number) => {
@@ -868,6 +880,11 @@ export default function ExamAttemptPage() {
 
               {Array.isArray(currentQ.options) && currentQ.options.length > 0 ? (
                 <div className="space-y-3 pt-1">
+                  <p className="text-xs font-semibold text-neutral-500">
+                    {currentQ.type === 'MULTIPLE_CHOICE'
+                      ? 'Multiple Answer Question (MAQ) — Select all that apply'
+                      : 'Multiple Choice Question (MCQ) — Select one option'}
+                  </p>
                   {currentQ.options.map((opt: any) => {
                     const isMulti = currentQ.type === 'MULTIPLE_CHOICE';
                     const currentVal = answers[currentQId];
@@ -898,26 +915,55 @@ export default function ExamAttemptPage() {
                             : 'bg-white hover:bg-neutral-50 text-neutral-700 border-neutral-200'
                         }`}
                       >
-                        <span
-                          className={`w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            selected ? 'border-[#00AEDB]' : 'border-neutral-300'
-                          }`}
-                        >
-                          {selected && <span className="w-2.5 h-2.5 rounded-full bg-[#00AEDB]" />}
-                        </span>
+                        {isMulti ? (
+                          <span
+                            className={`w-4.5 h-4.5 rounded-md border-2 flex items-center justify-center shrink-0 ${
+                              selected ? 'border-[#0093B8] bg-[#0093B8] text-white' : 'border-neutral-300'
+                            }`}
+                          >
+                            {selected && <Check className="w-3 h-3 stroke-[3]" />}
+                          </span>
+                        ) : (
+                          <span
+                            className={`w-4.5 h-4.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              selected ? 'border-[#00AEDB]' : 'border-neutral-300'
+                            }`}
+                          >
+                            {selected && <span className="w-2.5 h-2.5 rounded-full bg-[#00AEDB]" />}
+                          </span>
+                        )}
                         <span className="text-sm">{opt.text}</span>
                       </button>
                     );
                   })}
                 </div>
+              ) : currentQ.type === 'LONG_TEXT' ? (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-semibold text-neutral-500">
+                    Text Answer (Paragraph) — Type your detailed response below
+                  </p>
+                  <textarea
+                    rows={5}
+                    value={answers[currentQId] ?? ''}
+                    onChange={(e) => saveAnswer(currentQId, e.target.value, undefined, 450)}
+                    placeholder="Type your detailed answer here..."
+                    className="w-full px-4 py-3 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-950 focus:outline-none focus:border-[#00AEDB] focus:ring-2 focus:ring-[#00AEDB]/20"
+                  />
+                </div>
               ) : (
-                <input
-                  type="text"
-                  value={answers[currentQId] ?? ''}
-                  onChange={(e) => saveAnswer(currentQId, e.target.value)}
-                  placeholder="Type your answer here..."
-                  className="w-full px-4 py-3 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-950 focus:outline-none focus:border-[#00AEDB]"
-                />
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-semibold text-neutral-500">
+                    {currentQ.type === 'NUMERIC' ? 'Numeric Answer' : 'Short Text Answer'} — Type your answer below
+                  </p>
+                  <input
+                    type="text"
+                    inputMode={currentQ.type === 'NUMERIC' ? 'decimal' : 'text'}
+                    value={answers[currentQId] ?? ''}
+                    onChange={(e) => saveAnswer(currentQId, e.target.value, undefined, 450)}
+                    placeholder={currentQ.type === 'NUMERIC' ? 'Enter a numeric value...' : 'Type your answer here...'}
+                    className="w-full px-4 py-3 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-950 focus:outline-none focus:border-[#00AEDB] focus:ring-2 focus:ring-[#00AEDB]/20"
+                  />
+                </div>
               )}
             </div>
           )}

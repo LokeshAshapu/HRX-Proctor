@@ -39,6 +39,36 @@ export default function WaitingRoomPage() {
     setStarting(true);
     setError(null);
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setError('You appear to be offline. A stable internet connection is required to start.');
+        return;
+      }
+      if (typeof window !== 'undefined' && (window.screen as any)?.isExtended) {
+        setError('External or secondary display detected. Please disconnect extra monitors before starting.');
+        return;
+      }
+      if (navigator.mediaDevices?.getUserMedia) {
+        let verifyStream: MediaStream | null = null;
+        try {
+          verifyStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          const vTrack = verifyStream.getVideoTracks()[0];
+          const aTrack = verifyStream.getAudioTracks()[0];
+          if (!vTrack || !aTrack) {
+            setError('Both webcam and microphone permissions are required to start the examination.');
+            return;
+          }
+          if (/obs|virtual|manycam|snap camera|xsplit|droidcam|iriun|epoccam|splitcam/i.test(vTrack.label || '')) {
+            setError(`Virtual camera (${vTrack.label}) is not permitted. Switch to a physical webcam.`);
+            return;
+          }
+        } catch {
+          setError('Camera and microphone permissions are required. Please allow access in your browser and try again.');
+          return;
+        } finally {
+          verifyStream?.getTracks().forEach((t) => t.stop());
+        }
+      }
+
       if (document.documentElement.requestFullscreen) {
         await document.documentElement.requestFullscreen().catch(() => {});
       }

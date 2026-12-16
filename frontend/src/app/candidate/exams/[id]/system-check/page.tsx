@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Monitor,
   AlertTriangle,
+  Wifi,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import api from '@/lib/api';
@@ -32,17 +33,56 @@ export default function SystemCheckPage() {
   const [micOk, setMicOk] = useState(false);
   const [displayOk, setDisplayOk] = useState(true);
   const [virtualCamLabel, setVirtualCamLabel] = useState<string | null>(null);
+  const [networkOk, setNetworkOk] = useState<boolean | null>(null);
+  const [networkInfo, setNetworkInfo] = useState<string>('Not tested');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const measureNetworkSpeed = async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setNetworkOk(false);
+      setNetworkInfo('Offline');
+      return false;
+    }
+    try {
+      const t0 = performance.now();
+      const res = await fetch(`/images/hrxam-logo.png?ping=${Date.now()}`, { cache: 'no-store' });
+      const buf = await res.arrayBuffer();
+      const elapsedSec = Math.max((performance.now() - t0) / 1000, 0.001);
+      const latencyMs = Math.round(elapsedSec * 1000);
+      const measuredMbps = (buf.byteLength * 8) / (elapsedSec * 1_000_000);
+      const reportedDownlink = Number((navigator as any)?.connection?.downlink || 0);
+      const displayMbps = reportedDownlink > 0 ? reportedDownlink : Math.min(measuredMbps, 15);
+
+      const ok = res.ok && latencyMs < 2000 && displayMbps >= 0.25;
+      setNetworkOk(ok);
+      setNetworkInfo(
+        ok
+          ? `${displayMbps.toFixed(1)} Mbps • ${latencyMs} ms`
+          : `Unstable / Slow (${displayMbps.toFixed(2)} Mbps • ${latencyMs} ms)`
+      );
+      return ok;
+    } catch {
+      setNetworkOk(false);
+      setNetworkInfo('Connection failed');
+      return false;
+    }
+  };
 
   useEffect(() => {
     const checkDisplay = () => {
       const extended = typeof window !== 'undefined' && Boolean((window.screen as any)?.isExtended);
       setDisplayOk(!extended);
     };
+    const onOffline = () => {
+      setNetworkOk(false);
+      setNetworkInfo('Offline');
+    };
     checkDisplay();
+    measureNetworkSpeed();
     const screenObj = typeof window !== 'undefined' ? (window.screen as any) : null;
     screenObj?.addEventListener?.('change', checkDisplay);
+    window.addEventListener('offline', onOffline);
 
     if (examId) {
       api
@@ -53,6 +93,7 @@ export default function SystemCheckPage() {
 
     return () => {
       screenObj?.removeEventListener?.('change', checkDisplay);
+      window.removeEventListener('offline', onOffline);
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
       }
@@ -65,19 +106,26 @@ export default function SystemCheckPage() {
     setVirtualCamLabel(null);
     const extended = typeof window !== 'undefined' && Boolean((window.screen as any)?.isExtended);
     setDisplayOk(!extended);
+    await measureNetworkSpeed();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      if (streamRef.current && streamRef.current !== stream) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
       const videoTrack = stream.getVideoTracks()[0];
+      const audioTrack = stream.getAudioTracks()[0];
       const trackLabel = videoTrack?.label || '';
       if (VIRTUAL_CAM_REGEX.test(trackLabel)) {
         setVirtualCamLabel(trackLabel);
       }
-      setCameraOk(stream.getVideoTracks().length > 0);
-      setMicOk(stream.getAudioTracks().length > 0);
+      videoTrack?.addEventListener('ended', () => setCameraOk(false));
+      audioTrack?.addEventListener('ended', () => setMicOk(false));
+      setCameraOk(Boolean(videoTrack && videoTrack.readyState === 'live'));
+      setMicOk(Boolean(audioTrack && audioTrack.readyState === 'live'));
     } catch (err: any) {
       setCameraOk(false);
       setMicOk(false);
@@ -90,9 +138,10 @@ export default function SystemCheckPage() {
     }
   };
 
-  const canProceed = cameraOk && micOk && displayOk && !virtualCamLabel;
+  const canProceed = cameraOk && micOk && displayOk && !virtualCamLabel && networkOk === true;
 
   const handleProceed = () => {
+    if (!canProceed) return;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
     }
@@ -212,6 +261,32 @@ export default function SystemCheckPage() {
                 )}
               </div>
 
+              <div
+                className={`p-3.5 rounded-xl border flex items-center justify-between ${
+                  networkOk === true
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : networkOk === false
+                      ? 'bg-rose-50 border-rose-200 text-rose-900'
+                      : 'bg-neutral-50 border-neutral-200 text-neutral-700'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Wifi className="w-4 h-4" />
+                  <span className="text-sm font-semibold">Network Speed</span>
+                </div>
+                <span
+                  className={`text-xs font-semibold ${
+                    networkOk === true
+                      ? 'text-emerald-700'
+                      : networkOk === false
+                        ? 'text-rose-700'
+                        : 'text-neutral-500'
+                  }`}
+                >
+                  {networkInfo}
+                </span>
+              </div>
+
               {virtualCamLabel && (
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
@@ -238,9 +313,11 @@ export default function SystemCheckPage() {
                 ? 'Disconnect any external or secondary monitor before proceeding.'
                 : virtualCamLabel
                   ? 'Virtual cameras are not permitted during proctored exams.'
-                  : !cameraOk || !micOk
-                    ? 'Run the camera & microphone test above to continue.'
-                    : 'All hardware checks passed. You are ready for the waiting room.'}
+                  : networkOk === false
+                    ? 'A stable internet connection (>= 0.5 Mbps) is required before proceeding.'
+                    : !cameraOk || !micOk
+                      ? 'Allow camera & microphone permissions above to continue.'
+                      : 'All hardware & network checks passed. You are ready for the waiting room.'}
             </p>
             <button
               type="button"

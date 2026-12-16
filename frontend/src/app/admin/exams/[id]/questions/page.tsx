@@ -118,6 +118,19 @@ export default function ExamQuestionsPage() {
       setError('Please provide at least 2 options for choice questions.');
       return;
     }
+    if (type === 'MULTIPLE_CHOICE') {
+      const selectedCorr = correctAnswer
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean);
+      if (selectedCorr.length === 0) {
+        setError('Please select at least one correct option for MAQ.');
+        return;
+      }
+    } else if (type !== 'LONG_TEXT' && !correctAnswer.trim()) {
+      setError('Please enter the correct answer.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -298,11 +311,12 @@ export default function ExamQuestionsPage() {
                     }}
                     className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-900 focus:outline-none focus:border-neutral-950"
                   >
-                    <option value="SINGLE_CHOICE">Single Choice</option>
-                    <option value="MULTIPLE_CHOICE">Multiple Choice</option>
+                    <option value="SINGLE_CHOICE">MCQ (Single Choice)</option>
+                    <option value="MULTIPLE_CHOICE">MAQ (Multiple Answers)</option>
                     <option value="TRUE_FALSE">True / False</option>
-                    <option value="NUMERIC">Numeric</option>
-                    <option value="SHORT_TEXT">Short Text</option>
+                    <option value="SHORT_TEXT">Text Input (Short Answer)</option>
+                    <option value="LONG_TEXT">Text Input (Paragraph)</option>
+                    <option value="NUMERIC">Numeric Input</option>
                   </select>
                 </div>
                 <div>
@@ -372,8 +386,14 @@ export default function ExamQuestionsPage() {
                     className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-900 focus:outline-none focus:border-neutral-950"
                   />
                 </div>
-                <div className="col-span-1">
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1">Correct</label>
+                <div className={type === 'SINGLE_CHOICE' || type === 'TRUE_FALSE' ? 'col-span-1' : 'col-span-3'}>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                    {type === 'MULTIPLE_CHOICE'
+                      ? 'Correct Options (Select all that apply)'
+                      : type === 'LONG_TEXT'
+                        ? 'Expected Keywords / Reference Answer (optional, comma-separated)'
+                        : 'Correct Answer'}
+                  </label>
                   {type === 'SINGLE_CHOICE' ? (
                     <select
                       value={correctAnswer}
@@ -386,6 +406,35 @@ export default function ExamQuestionsPage() {
                         </option>
                       ))}
                     </select>
+                  ) : type === 'MULTIPLE_CHOICE' ? (
+                    <div className="flex flex-wrap gap-2">
+                      {options.map((o) => {
+                        const selectedList = correctAnswer
+                          .split(',')
+                          .map((s) => s.trim().toUpperCase())
+                          .filter(Boolean);
+                        const isChecked = selectedList.includes(o.id);
+                        return (
+                          <button
+                            key={o.id}
+                            type="button"
+                            onClick={() => {
+                              const next = isChecked
+                                ? selectedList.filter((id) => id !== o.id)
+                                : [...selectedList, o.id].sort();
+                              setCorrectAnswer(next.join(','));
+                            }}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                              isChecked
+                                ? 'bg-[#0093B8] border-[#0093B8] text-white'
+                                : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50'
+                            }`}
+                          >
+                            {o.id}
+                          </button>
+                        );
+                      })}
+                    </div>
                   ) : type === 'TRUE_FALSE' ? (
                     <select
                       value={correctAnswer}
@@ -395,13 +444,21 @@ export default function ExamQuestionsPage() {
                       <option value="TRUE">TRUE</option>
                       <option value="FALSE">FALSE</option>
                     </select>
+                  ) : type === 'LONG_TEXT' ? (
+                    <textarea
+                      rows={2}
+                      value={correctAnswer}
+                      onChange={(e) => setCorrectAnswer(e.target.value)}
+                      placeholder="e.g. oop | object oriented, encapsulation, polymorphism"
+                      className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-900 focus:outline-none focus:border-neutral-950"
+                    />
                   ) : (
                     <input
                       type="text"
                       required
                       value={correctAnswer}
                       onChange={(e) => setCorrectAnswer(e.target.value)}
-                      placeholder={type === 'MULTIPLE_CHOICE' ? 'A,B' : 'Answer'}
+                      placeholder={type === 'NUMERIC' ? 'e.g. 42' : 'Exact expected text answer'}
                       className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-900 focus:outline-none focus:border-neutral-950"
                     />
                   )}

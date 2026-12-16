@@ -385,12 +385,185 @@ function isSingleAnswerMatch(q: any, candidateVal: any, correctVal: any): boolea
   return false;
 }
 
-// Check answer correctness supporting single-choice, multiple-choice, and array values
+const STOPWORDS = new Set([
+  'the', 'is', 'a', 'an', 'of', 'to', 'in', 'for', 'and', 'or', 'that', 'this',
+  'it', 'with', 'as', 'on', 'at', 'by', 'from', 'be', 'are', 'was', 'were',
+  'which', 'what', 'how', 'when', 'where', 'why', 'can', 'will', 'has', 'have',
+  'had', 'do', 'does', 'did', 'but', 'if', 'so', 'than', 'then', 'also', 'into',
+  'about', 'their', 'they', 'them', 'there', 'these', 'those', 'your', 'our',
+  'we', 'you', 'its', 'being', 'been', 'such', 'more', 'most', 'very',
+]);
+
+const TECH_SYNONYMS: Array<[RegExp, string]> = [
+  [/\bjs\b/g, 'javascript'],
+  [/\bts\b/g, 'typescript'],
+  [/\bdb\b/g, 'database'],
+  [/\bos\b/g, 'operating system'],
+  [/\boop\b/g, 'object oriented'],
+  [/\bapi\b/g, 'application programming interface'],
+  [/\bcpu\b/g, 'processor'],
+  [/\bram\b/g, 'memory'],
+  [/\bsql\b/g, 'structured query language'],
+  [/\bhtml\b/g, 'hypertext markup language'],
+  [/\bcss\b/g, 'cascading style sheets'],
+];
+
+const NEGATION_REGEX =
+  /\b(not|never|no|neither|nor|cannot|cant|can't|dont|don't|doesnt|doesn't|isnt|isn't|arent|aren't|wasnt|wasn't|werent|weren't|wont|won't|wouldnt|wouldn't|shouldnt|shouldn't)\b/g;
+
+function normalizeAliases(text: string): string {
+  let out = cleanAnswerValue(text);
+  for (const [pattern, expansion] of TECH_SYNONYMS) {
+    if (pattern.test(out)) {
+      out = `${out} ${expansion}`;
+    }
+  }
+  return out;
+}
+
+function countNegations(text: string): number {
+  const matches = cleanAnswerValue(text).match(NEGATION_REGEX);
+  return matches ? matches.length : 0;
+}
+
+function stemWord(word: string): string {
+  if (word.length <= 3) return word;
+  return word
+    .replace(/ies$/, 'y')
+    .replace(/(ing|tion|ment|ness|ity)$/, '')
+    .replace(/(ed|es|ly)$/, '')
+    .replace(/s$/, '');
+}
+
+function tokenizeContent(text: string): string[] {
+  const cleaned = normalizeAliases(text).replace(/[^a-z0-9\s]/g, ' ');
+  return cleaned
+    .split(/\s+/)
+    .filter((w) => w.length > 1 && !STOPWORDS.has(w))
+    .map(stemWord)
+    .filter(Boolean);
+}
+
+// Local zero-API-key evaluator for paragraph / sentence-based questions
+// Supports: negation polarity guard, '|' OR-synonym syntax, tech aliases, and spam/length guard
+function evaluateLongTextAnswer(
+  candidateAns: any,
+  correctVal: any,
+  qMarks: number
+): { isCorrect: boolean; marksAwarded: number } {
+  const cleanCand = cleanAnswerValue(candidateAns);
+  const cleanCorr = cleanAnswerValue(correctVal);
+  if (!cleanCand || !cleanCorr) return { isCorrect: false, marksAwarded: 0 };
+
+  const expandedCand = normalizeAliases(cleanCand);
+  const candTokens = tokenizeContent(cleanCand);
+  const candSet = new Set(candTokens);
+
+  // Keyword mode (comma-separated concepts/phrases, with optional '|' OR-synonyms)
+  if (cleanCorr.includes(',')) {
+    const keywords = cleanCorr.split(',').map((k) => k.trim()).filter(Boolean);
+    if (keywords.length === 0) return { isCorrect: false, marksAwarded: 0 };
+
+    let matched = 0;
+    for (const kwGroup of keywords) {
+      const alternatives = kwGroup.split('|').map((a) => a.trim()).filter(Boolean);
+      const groupMatched = alternatives.some((alt) => {
+        const expandedAlt = normalizeAliases(alt);
+        if (expandedCand.includes(alt) || expandedCand.includes(expandedAlt)) return true;
+        const altTokens = tokenizeContent(alt);
+        return altTokens.length > 0 && altTokens.every((t) => candSet.has(t));
+      });
+      if (groupMatched) matched++;
+    }
+
+    const ratio = matched / keywords.length;
+    if (ratio >= 0.8) return { isCorrect: true, marksAwarded: qMarks };
+    if (ratio >= 0.4) {
+      return {
+        isCorrect: ratio >= 0.5,
+        marksAwarded: Math.round(qMarks * ratio * 100) / 100,
+      };
+    }
+    return { isCorrect: false, marksAwarded: 0 };
+  }
+
+  // Reference sentence / paragraph mode (concept coverage + bigram overlap + negation & spam guards)
+  const refNegs = countNegations(cleanCorr);
+  const candNegs = countNegations(cleanCand);
+  const polarityMismatch = (refNegs % 2) !== (candNegs % 2);
+
+  if (expandedCand.includes(cleanCorr) && !polarityMismatch) {
+    return { isCorrect: true, marksAwarded: qMarks };
+  }
+
+  const refTokens = tokenizeContent(cleanCorr);
+  if (refTokens.length === 0) return { isCorrect: false, marksAwarded: 0 };
+
+  const uniqueRef = Array.from(new Set(refTokens));
+  const overlap = uniqueRef.filter((t) => candSet.has(t)).length;
+  const unigramCoverage = overlap / uniqueRef.length;
+
+  let bigramBonus = 0;
+  if (refTokens.length >= 2 && candTokens.length >= 2) {
+    const candBigrams = new Set<string>();
+    for (let i = 0; i < candTokens.length - 1; i++) {
+      candBigrams.add(`${candTokens[i]}_${candTokens[i + 1]}`);
+    }
+    let bigramMatches = 0;
+    const totalBigrams = refTokens.length - 1;
+    for (let i = 0; i < totalBigrams; i++) {
+      if (candBigrams.has(`${refTokens[i]}_${refTokens[i + 1]}`)) bigramMatches++;
+    }
+    bigramBonus = (bigramMatches / totalBigrams) * 0.15;
+  }
+
+  let score = Math.min(1, unigramCoverage + bigramBonus);
+
+  // Spam / excessive repetition guard
+  if (candTokens.length >= 6) {
+    const diversity = candSet.size / candTokens.length;
+    if (diversity < 0.35) {
+      score *= diversity;
+    }
+  }
+
+  // Minimum length guard for multi-concept reference sentences
+  if (refTokens.length >= 4 && candTokens.length < Math.min(3, Math.ceil(refTokens.length * 0.4))) {
+    score = Math.min(score, 0.3);
+  }
+
+  // Negation polarity flip penalty
+  if (polarityMismatch) {
+    score *= 0.4;
+  }
+
+  if (score >= 0.65) return { isCorrect: true, marksAwarded: qMarks };
+  if (score >= 0.35) {
+    return {
+      isCorrect: score >= 0.5,
+      marksAwarded: Math.round(qMarks * score * 100) / 100,
+    };
+  }
+  return { isCorrect: false, marksAwarded: 0 };
+}
+
+// Check answer correctness supporting single-choice, multiple-choice, text/keyword, and array values
 function checkAnswerCorrectness(q: any, candidateAns: any): boolean {
   if (candidateAns === null || candidateAns === undefined) return false;
 
   const correct = q.correctAnswer;
   if (correct === null || correct === undefined) return false;
+
+  if (String(q.type || '').toUpperCase() === 'LONG_TEXT') {
+    const cleanCand = cleanAnswerValue(candidateAns);
+    const cleanCorr = cleanAnswerValue(correct);
+    if (!cleanCand || !cleanCorr) return false;
+    if (cleanCorr.includes(',')) {
+      const keywords = cleanCorr.split(',').map((k) => k.trim()).filter(Boolean);
+      return keywords.length > 0 && keywords.every((kw) => cleanCand.includes(kw));
+    }
+    return cleanCand.includes(cleanCorr);
+  }
 
   // Multiple choice (array of correct answers)
   if (Array.isArray(correct)) {
@@ -441,19 +614,24 @@ export const evaluateAttempt = async (attemptId: string, candidateId: string) =>
       const hasAnswer = ans && ans.selectedAnswer !== undefined && ans.selectedAnswer !== null && ans.selectedAnswer !== '';
 
       if (hasAnswer) {
-        const isCorrect = checkAnswerCorrectness(q, ans.selectedAnswer);
+        const isLongText = String(q.type || '').toUpperCase() === 'LONG_TEXT';
+        const evalRes = isLongText
+          ? evaluateLongTextAnswer(ans.selectedAnswer, q.correctAnswer, qMarks)
+          : (() => {
+              const ok = checkAnswerCorrectness(q, ans.selectedAnswer);
+              return { isCorrect: ok, marksAwarded: ok ? qMarks : -qNegative };
+            })();
 
-        if (isCorrect) {
+        if (evalRes.isCorrect) {
           correct++;
-          obtainedMarks += qMarks;
         } else {
           wrong++;
-          obtainedMarks -= qNegative;
         }
+        obtainedMarks += evalRes.marksAwarded;
 
         await prisma.answer.update({
           where: { id: ans.id },
-          data: { isCorrect, marksAwarded: isCorrect ? qMarks : -qNegative }
+          data: { isCorrect: evalRes.isCorrect, marksAwarded: evalRes.marksAwarded }
         });
       }
     }

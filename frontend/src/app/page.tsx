@@ -640,7 +640,7 @@ export default function LandingPage() {
       <footer className="mt-auto bg-[#ECFAFE] border-t border-cyan-100 py-12 px-6">
         <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 text-xs">
           <div className="space-y-3">
-            <BrandLogo size="sm" variant="dark" />
+            <BrandLogo size="lg" variant="dark" />
             <p className="text-neutral-600 leading-relaxed">
               Online proctored examination platform by HRX Tech Solutions for secure hiring, assessments, and ranked reporting.
             </p>

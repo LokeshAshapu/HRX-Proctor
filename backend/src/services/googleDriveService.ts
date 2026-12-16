@@ -627,11 +627,26 @@ export class GoogleDriveService {
 
     const formatOption = (val: any, options: any[]) => {
       if (val === undefined || val === null || val === '') return 'Not Answered';
+      const escapeHtml = (s: string) =>
+        s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      if (typeof val === 'object' && !Array.isArray(val)) {
+        if ('code' in val) {
+          const codeStr = String(val.code || '').trim();
+          return codeStr
+            ? `[${escapeHtml(String(val.language || 'code'))}] ${escapeHtml(codeStr.slice(0, 200))}${codeStr.length > 200 ? '...' : ''}`
+            : 'Not Answered';
+        }
+        if ('testCases' in val) {
+          const count = Array.isArray(val.testCases) ? val.testCases.length : 0;
+          return `Coding (${escapeHtml(String(val.language || 'javascript'))}, ${count} test case${count === 1 ? '' : 's'})`;
+        }
+        return escapeHtml(JSON.stringify(val));
+      }
       const optList = Array.isArray(options) ? options : [];
       const resolveSingle = (v: any) => {
         const key = String(v);
         const match = optList.find((o: any) => String(o?.id) === key);
-        return match ? `${match.id}. ${match.text}` : key;
+        return escapeHtml(match ? `${match.id}. ${match.text}` : key);
       };
       return Array.isArray(val) ? val.map(resolveSingle).join(', ') : resolveSingle(val);
     };

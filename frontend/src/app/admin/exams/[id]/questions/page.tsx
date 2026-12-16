@@ -60,6 +60,11 @@ export default function ExamQuestionsPage() {
   const [options, setOptions] = useState<QuestionOption[]>(DEFAULT_OPTIONS);
   const [correctAnswer, setCorrectAnswer] = useState('A');
   const [explanation, setExplanation] = useState('');
+  const [codingLanguage, setCodingLanguage] = useState<'javascript' | 'python'>('javascript');
+  const [codingStarterCode, setCodingStarterCode] = useState('// Read input from stdin and print output\n');
+  const [codingTestCases, setCodingTestCases] = useState<Array<{ input: string; expectedOutput: string }>>([
+    { input: '', expectedOutput: '' },
+  ]);
   const [submitting, setSubmitting] = useState(false);
 
   // Bulk import state
@@ -127,10 +132,23 @@ export default function ExamQuestionsPage() {
         setError('Please select at least one correct option for MAQ.');
         return;
       }
+    } else if (type === 'CODING') {
+      const validCases = codingTestCases.filter((tc) => tc.expectedOutput.trim() !== '');
+      if (validCases.length === 0) {
+        setError('Please add at least one test case with an expected output.');
+        return;
+      }
     } else if (type !== 'LONG_TEXT' && !correctAnswer.trim()) {
       setError('Please enter the correct answer.');
       return;
     }
+
+    const validCodingCases =
+      type === 'CODING'
+        ? codingTestCases
+            .filter((tc) => tc.expectedOutput.trim() !== '')
+            .map((tc) => ({ input: tc.input, expectedOutput: tc.expectedOutput.trim() }))
+        : [];
 
     setSubmitting(true);
     try {
@@ -141,11 +159,18 @@ export default function ExamQuestionsPage() {
         marks: Number(marks) || 1,
         negativeMarks: Number(negativeMarks) || 0,
         options: cleanOptions,
+        topic: type === 'CODING' ? codingLanguage : undefined,
         correctAnswer:
           type === 'MULTIPLE_CHOICE'
             ? correctAnswer.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
-            : correctAnswer.trim(),
-        explanation: explanation.trim() || undefined,
+            : type === 'CODING'
+              ? {
+                  language: codingLanguage,
+                  starterCode: codingStarterCode,
+                  testCases: validCodingCases,
+                }
+              : correctAnswer.trim(),
+        explanation: type === 'CODING' ? codingStarterCode : explanation.trim() || undefined,
       };
       const res = await api.post(`/admin/exams/${examId}/questions`, payload);
       setQuestions((prev) => [...prev, res.data.question]);
@@ -153,6 +178,7 @@ export default function ExamQuestionsPage() {
       setOptions(DEFAULT_OPTIONS.map((o) => ({ ...o, text: '' })));
       setCorrectAnswer(type === 'TRUE_FALSE' ? 'TRUE' : 'A');
       setExplanation('');
+      setCodingTestCases([{ input: '', expectedOutput: '' }]);
       setSuccessMsg('Question added successfully.');
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to add question.');
@@ -317,6 +343,7 @@ export default function ExamQuestionsPage() {
                     <option value="SHORT_TEXT">Text Input (Short Answer)</option>
                     <option value="LONG_TEXT">Text Input (Paragraph)</option>
                     <option value="NUMERIC">Numeric Input</option>
+                    <option value="CODING">Coding (JS / Python)</option>
                   </select>
                 </div>
                 <div>
@@ -452,6 +479,100 @@ export default function ExamQuestionsPage() {
                       placeholder="e.g. oop | object oriented, encapsulation, polymorphism"
                       className="w-full px-3 py-2 text-sm border border-neutral-200 rounded-xl bg-white text-neutral-900 focus:outline-none focus:border-neutral-950"
                     />
+                  ) : type === 'CODING' ? (
+                    <div className="space-y-3 bg-neutral-50 border border-neutral-200 rounded-xl p-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                          Default Language
+                        </label>
+                        <select
+                          value={codingLanguage}
+                          onChange={(e) => {
+                            const lang = e.target.value as 'javascript' | 'python';
+                            setCodingLanguage(lang);
+                            setCodingStarterCode(
+                              lang === 'python'
+                                ? '# Read input from stdin and print output\nimport sys\ndata = sys.stdin.read().strip()\n'
+                                : '// Read input from stdin and print output\nconst fs = require("fs");\nconst input = fs.readFileSync(0, "utf8").trim();\n'
+                            );
+                          }}
+                          className="w-full px-3 py-1.5 text-xs border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                        >
+                          <option value="javascript">JavaScript (Node.js)</option>
+                          <option value="python">Python 3</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                          Starter Code (shown to candidate)
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={codingStarterCode}
+                          onChange={(e) => setCodingStarterCode(e.target.value)}
+                          className="w-full px-3 py-2 text-xs font-mono border border-neutral-200 rounded-lg bg-neutral-950 text-emerald-300"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-semibold text-neutral-700">
+                            Test Cases (stdin → expected stdout)
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCodingTestCases((prev) => [...prev, { input: '', expectedOutput: '' }])
+                            }
+                            className="text-[11px] font-bold text-[#0093B8] hover:underline cursor-pointer"
+                          >
+                            + Add Case
+                          </button>
+                        </div>
+                        {codingTestCases.map((tc, tcIdx) => (
+                          <div key={tcIdx} className="grid grid-cols-2 gap-2 items-center">
+                            <input
+                              type="text"
+                              value={tc.input}
+                              onChange={(e) =>
+                                setCodingTestCases((prev) =>
+                                  prev.map((item, i) =>
+                                    i === tcIdx ? { ...item, input: e.target.value } : item
+                                  )
+                                )
+                              }
+                              placeholder={`Input ${tcIdx + 1} (stdin)`}
+                              className="px-2.5 py-1.5 text-xs font-mono border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                            />
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={tc.expectedOutput}
+                                onChange={(e) =>
+                                  setCodingTestCases((prev) =>
+                                    prev.map((item, i) =>
+                                      i === tcIdx ? { ...item, expectedOutput: e.target.value } : item
+                                    )
+                                  )
+                                }
+                                placeholder={`Expected output ${tcIdx + 1}`}
+                                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                              />
+                              {codingTestCases.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCodingTestCases((prev) => prev.filter((_, i) => i !== tcIdx))
+                                  }
+                                  className="text-rose-500 hover:text-rose-700 text-xs font-bold px-1 cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   ) : (
                     <input
                       type="text"
@@ -591,9 +712,19 @@ export default function ExamQuestionsPage() {
                         )}
 
                         {(!q.options || q.options.length === 0) && (
-                          <p className="text-xs text-emerald-800 font-semibold">
-                            Correct Answer: {String(q.correctAnswer)}
-                          </p>
+                          <div className="text-xs text-emerald-800 font-semibold">
+                            {q.type === 'CODING' && typeof q.correctAnswer === 'object' && q.correctAnswer !== null ? (
+                              <div className="space-y-1">
+                                <p>
+                                  Coding ({q.correctAnswer.language || 'javascript'}) •{' '}
+                                  {Array.isArray(q.correctAnswer.testCases) ? q.correctAnswer.testCases.length : 0}{' '}
+                                  Test Case(s)
+                                </p>
+                              </div>
+                            ) : (
+                              <p>Correct Answer: {String(q.correctAnswer)}</p>
+                            )}
+                          </div>
                         )}
                       </div>
                     );

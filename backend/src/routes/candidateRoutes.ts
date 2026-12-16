@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { startAttempt, saveAnswer, submitAttempt, getAttempt, recordViolation, recordCandidateProof, startAttemptTimer } from '../controllers/attemptController';
+import { startAttempt, saveAnswer, submitAttempt, getAttempt, recordViolation, recordCandidateProof, startAttemptTimer, runCodeForAttempt } from '../controllers/attemptController';
 import { authenticate, requireRole } from '../middleware/authMiddleware';
 import { Role } from '../models/User';
 
@@ -12,6 +12,7 @@ router.use(authenticate, requireRole([Role.CANDIDATE]));
 router.get('/attempts/:attemptId', getAttempt);
 router.post('/exams/:examId/start', startAttempt);
 router.post('/attempts/:attemptId/answers', saveAnswer);
+router.post('/attempts/:attemptId/run-code', runCodeForAttempt);
 router.post('/attempts/:attemptId/submit', submitAttempt);
 router.post('/attempts/:attemptId/violations', recordViolation);
 router.post('/attempts/:attemptId/proof', recordCandidateProof);

@@ -5,6 +5,7 @@ import { googleDriveService } from '../services/googleDriveService';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { getIO, markAttemptAsSubmitted, isAttemptMarkedSubmitted } from '../sockets/proctorSocket';
 import { emailService } from '../services/emailService';
+import { runCodingTestCases, CodingTestCase } from '../services/codeRunnerService';
 import prisma, { withMongoId } from '../lib/prisma';
 
 export const startAttempt = async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -614,13 +615,34 @@ export const evaluateAttempt = async (attemptId: string, candidateId: string) =>
       const hasAnswer = ans && ans.selectedAnswer !== undefined && ans.selectedAnswer !== null && ans.selectedAnswer !== '';
 
       if (hasAnswer) {
-        const isLongText = String(q.type || '').toUpperCase() === 'LONG_TEXT';
-        const evalRes = isLongText
-          ? evaluateLongTextAnswer(ans.selectedAnswer, q.correctAnswer, qMarks)
-          : (() => {
-              const ok = checkAnswerCorrectness(q, ans.selectedAnswer);
-              return { isCorrect: ok, marksAwarded: ok ? qMarks : -qNegative };
-            })();
+        const qType = String(q.type || '').toUpperCase();
+        let evalRes: { isCorrect: boolean; marksAwarded: number };
+
+        if (qType === 'LONG_TEXT') {
+          evalRes = evaluateLongTextAnswer(ans.selectedAnswer, q.correctAnswer, qMarks);
+        } else if (qType === 'CODING') {
+          const payload =
+            typeof ans.selectedAnswer === 'object' && ans.selectedAnswer !== null
+              ? (ans.selectedAnswer as any)
+              : { code: String(ans.selectedAnswer || ''), language: q.topic || 'javascript' };
+          const code = String(payload.code || '');
+          const language = String(payload.language || q.topic || 'javascript');
+          const testCases: CodingTestCase[] = Array.isArray((q.correctAnswer as any)?.testCases)
+            ? (q.correctAnswer as any).testCases
+            : [];
+          if (testCases.length === 0) {
+            evalRes = { isCorrect: Boolean(code.trim()), marksAwarded: code.trim() ? qMarks : 0 };
+          } else {
+            const summary = await runCodingTestCases(language, code, testCases);
+            evalRes = {
+              isCorrect: summary.passed === summary.total,
+              marksAwarded: Math.round(qMarks * (summary.passed / summary.total) * 100) / 100,
+            };
+          }
+        } else {
+          const ok = checkAnswerCorrectness(q, ans.selectedAnswer);
+          evalRes = { isCorrect: ok, marksAwarded: ok ? qMarks : -qNegative };
+        }
 
         if (evalRes.isCorrect) {
           correct++;
@@ -955,6 +977,49 @@ export const startAttemptTimer = async (req: AuthRequest, res: Response, next: N
       startedAt: finalAttempt.startedAt,
       expiresAt: finalAttempt.expiresAt,
       durationSeconds: finalAttempt.durationSeconds || durationMinutes * 60
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const runCodeForAttempt = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const attemptId = String(req.params.attemptId);
+    const candidateId = req.user?.userId;
+    if (!candidateId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    const { questionId, language, code } = req.body;
+    if (!questionId) return res.status(400).json({ success: false, message: 'questionId is required' });
+
+    const attempt = await prisma.attempt.findFirst({ where: { id: attemptId, candidateId } });
+    if (!attempt) return res.status(404).json({ success: false, message: 'Attempt not found' });
+    if (attempt.submittedAt) {
+      return res.status(400).json({ success: false, message: 'Attempt already submitted' });
+    }
+
+    const q = await prisma.question.findFirst({
+      where: { id: String(questionId), examId: attempt.examId },
+    });
+    if (!q || String(q.type || '').toUpperCase() !== 'CODING') {
+      return res.status(404).json({ success: false, message: 'Coding question not found' });
+    }
+
+    const testCases: CodingTestCase[] = Array.isArray((q.correctAnswer as any)?.testCases)
+      ? (q.correctAnswer as any).testCases
+      : [];
+
+    const summary = await runCodingTestCases(
+      String(language || q.topic || 'javascript'),
+      String(code || ''),
+      testCases
+    );
+
+    res.status(200).json({
+      success: true,
+      passed: summary.passed,
+      total: summary.total,
+      results: summary.results,
     });
   } catch (err) {
     next(err);

@@ -16,6 +16,8 @@ import {
   AlertTriangle,
   ShieldAlert,
   Check,
+  Play,
+  Terminal,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import api from '@/lib/api';
@@ -68,6 +70,8 @@ export default function ExamAttemptPage() {
   const [aiActive, setAiActive] = useState(false);
   const [activeToast, setActiveToast] = useState<ProctoringNotice | null>(null);
   const [notices, setNotices] = useState<ProctoringNotice[]>([]);
+  const [runningCode, setRunningCode] = useState(false);
+  const [codeRunResults, setCodeRunResults] = useState<Record<string, any>>({});
 
   const captureSnapshot = useCallback((): string => {
     try {
@@ -663,6 +667,29 @@ export default function ExamAttemptPage() {
     }
   };
 
+  const handleRunCode = async (questionId: string, language: string, code: string) => {
+    setRunningCode(true);
+    try {
+      const res = await api.post(`/candidate/attempts/${attemptId}/run-code`, {
+        questionId,
+        language,
+        code,
+      });
+      setCodeRunResults((prev) => ({ ...prev, [questionId]: res.data }));
+    } catch (err: any) {
+      setCodeRunResults((prev) => ({
+        ...prev,
+        [questionId]: {
+          passed: 0,
+          total: 0,
+          error: err?.response?.data?.message || 'Failed to execute code.',
+        },
+      }));
+    } finally {
+      setRunningCode(false);
+    }
+  };
+
   const formatTime = (secs: number) => {
     const h = Math.floor(secs / 3600);
     const m = Math.floor((secs % 3600) / 60);
@@ -937,6 +964,141 @@ export default function ExamAttemptPage() {
                     );
                   })}
                 </div>
+              ) : currentQ.type === 'CODING' ? (
+                (() => {
+                  const ansObj =
+                    typeof answers[currentQId] === 'object' && answers[currentQId] !== null
+                      ? answers[currentQId]
+                      : {
+                          language: currentQ.topic === 'python' ? 'python' : 'javascript',
+                          code:
+                            typeof answers[currentQId] === 'string' && answers[currentQId]
+                              ? answers[currentQId]
+                              : currentQ.explanation || '',
+                        };
+                  const runRes = codeRunResults[currentQId];
+                  return (
+                    <div className="space-y-3 pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Terminal className="w-4 h-4 text-[#0093B8]" />
+                          <span className="text-xs font-bold text-neutral-700">Language:</span>
+                          <select
+                            value={ansObj.language || 'javascript'}
+                            onChange={(e) =>
+                              saveAnswer(
+                                currentQId,
+                                { language: e.target.value, code: ansObj.code || '' },
+                                undefined,
+                                200
+                              )
+                            }
+                            className="px-2.5 py-1 text-xs font-semibold border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                          >
+                            <option value="javascript">JavaScript (Node.js)</option>
+                            <option value="python">Python 3</option>
+                          </select>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={runningCode}
+                          onClick={() =>
+                            handleRunCode(currentQId, ansObj.language || 'javascript', ansObj.code || '')
+                          }
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0093B8] hover:bg-[#007B9E] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          <Play className="w-3.5 h-3.5" />
+                          {runningCode ? 'Running...' : 'Run Code'}
+                        </button>
+                      </div>
+
+                      <textarea
+                        rows={11}
+                        spellCheck={false}
+                        value={ansObj.code ?? ''}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Tab') {
+                            e.preventDefault();
+                            const el = e.currentTarget;
+                            const start = el.selectionStart;
+                            const end = el.selectionEnd;
+                            const val = el.value;
+                            const updated = `${val.slice(0, start)}  ${val.slice(end)}`;
+                            saveAnswer(
+                              currentQId,
+                              { language: ansObj.language || 'javascript', code: updated },
+                              undefined,
+                              500
+                            );
+                            requestAnimationFrame(() => {
+                              el.selectionStart = el.selectionEnd = start + 2;
+                            });
+                          }
+                        }}
+                        onChange={(e) =>
+                          saveAnswer(
+                            currentQId,
+                            { language: ansObj.language || 'javascript', code: e.target.value },
+                            undefined,
+                            500
+                          )
+                        }
+                        placeholder="Write your code here (read from stdin, print to stdout)..."
+                        className="w-full px-4 py-3 text-xs font-mono leading-relaxed border border-neutral-800 rounded-xl bg-neutral-950 text-emerald-300 focus:outline-none focus:ring-2 focus:ring-[#00AEDB]/40"
+                      />
+
+                      {runRes && (
+                        <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 space-y-2">
+                          {runRes.error ? (
+                            <p className="text-xs font-semibold text-rose-700">{runRes.error}</p>
+                          ) : (
+                            <>
+                              <div className="flex items-center justify-between text-xs font-bold">
+                                <span
+                                  className={
+                                    runRes.passed === runRes.total ? 'text-emerald-700' : 'text-amber-700'
+                                  }
+                                >
+                                  Test Cases Passed: {runRes.passed} / {runRes.total}
+                                </span>
+                              </div>
+                              <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                                {(runRes.results || []).map((tc: any) => (
+                                  <div
+                                    key={tc.index}
+                                    className={`p-2 rounded-lg border text-[11px] font-mono ${
+                                      tc.passed
+                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                        : 'bg-rose-50 border-rose-200 text-rose-900'
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between font-bold">
+                                      <span>
+                                        Case #{tc.index}: {tc.passed ? 'PASSED' : 'FAILED'}
+                                      </span>
+                                      <span>{tc.timeMs} ms</span>
+                                    </div>
+                                    {!tc.passed && (
+                                      <div className="mt-1 text-[10px] space-y-0.5">
+                                        {tc.error ? (
+                                          <p>Error: {tc.error}</p>
+                                        ) : (
+                                          <p>
+                                            Expected: {tc.expectedOutput} | Got: {tc.actualOutput || '(empty)'}
+                                          </p>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
               ) : currentQ.type === 'LONG_TEXT' ? (
                 <div className="space-y-2 pt-1">
                   <p className="text-xs font-semibold text-neutral-500">

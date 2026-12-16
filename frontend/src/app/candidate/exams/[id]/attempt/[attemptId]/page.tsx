@@ -1061,6 +1061,11 @@ export default function ExamAttemptPage() {
                                 >
                                   Test Cases Passed: {runRes.passed} / {runRes.total}
                                 </span>
+                                {runRes.logicCheck && !runRes.logicCheck.ok && (
+                                  <span className="text-rose-600">
+                                    Missing required logic: {runRes.logicCheck.missing.join(', ')}
+                                  </span>
+                                )}
                               </div>
                               <div className="space-y-1.5 max-h-44 overflow-y-auto">
                                 {(runRes.results || []).map((tc: any) => (

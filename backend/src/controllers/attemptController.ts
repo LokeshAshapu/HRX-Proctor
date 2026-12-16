@@ -627,16 +627,23 @@ export const evaluateAttempt = async (attemptId: string, candidateId: string) =>
               : { code: String(ans.selectedAnswer || ''), language: q.topic || 'javascript' };
           const code = String(payload.code || '');
           const language = String(payload.language || q.topic || 'javascript');
-          const testCases: CodingTestCase[] = Array.isArray((q.correctAnswer as any)?.testCases)
-            ? (q.correctAnswer as any).testCases
+          const codingCfg = (q.correctAnswer as any) || {};
+          const testCases: CodingTestCase[] = Array.isArray(codingCfg.testCases)
+            ? codingCfg.testCases
             : [];
+          const runOptions = {
+            functionName: codingCfg.functionName,
+            requiredLogic: codingCfg.requiredLogic,
+          };
           if (testCases.length === 0) {
             evalRes = { isCorrect: Boolean(code.trim()), marksAwarded: code.trim() ? qMarks : 0 };
           } else {
-            const summary = await runCodingTestCases(language, code, testCases);
+            const summary = await runCodingTestCases(language, code, testCases, runOptions);
+            const logicOk = summary.logicCheck ? summary.logicCheck.ok : true;
+            const rawAward = qMarks * (summary.passed / summary.total);
             evalRes = {
-              isCorrect: summary.passed === summary.total,
-              marksAwarded: Math.round(qMarks * (summary.passed / summary.total) * 100) / 100,
+              isCorrect: summary.passed === summary.total && logicOk,
+              marksAwarded: Math.round((logicOk ? rawAward : rawAward * 0.5) * 100) / 100,
             };
           }
         } else {
@@ -1005,14 +1012,19 @@ export const runCodeForAttempt = async (req: AuthRequest, res: Response, next: N
       return res.status(404).json({ success: false, message: 'Coding question not found' });
     }
 
-    const testCases: CodingTestCase[] = Array.isArray((q.correctAnswer as any)?.testCases)
-      ? (q.correctAnswer as any).testCases
+    const codingCfg = (q.correctAnswer as any) || {};
+    const testCases: CodingTestCase[] = Array.isArray(codingCfg.testCases)
+      ? codingCfg.testCases
       : [];
 
     const summary = await runCodingTestCases(
       String(language || q.topic || 'javascript'),
       String(code || ''),
-      testCases
+      testCases,
+      {
+        functionName: codingCfg.functionName,
+        requiredLogic: codingCfg.requiredLogic,
+      }
     );
 
     res.status(200).json({
@@ -1020,6 +1032,7 @@ export const runCodeForAttempt = async (req: AuthRequest, res: Response, next: N
       passed: summary.passed,
       total: summary.total,
       results: summary.results,
+      logicCheck: summary.logicCheck,
     });
   } catch (err) {
     next(err);

@@ -61,6 +61,8 @@ export default function ExamQuestionsPage() {
   const [correctAnswer, setCorrectAnswer] = useState('A');
   const [explanation, setExplanation] = useState('');
   const [codingLanguage, setCodingLanguage] = useState<'javascript' | 'python'>('javascript');
+  const [codingFunctionName, setCodingFunctionName] = useState('');
+  const [codingRequiredLogic, setCodingRequiredLogic] = useState('');
   const [codingStarterCode, setCodingStarterCode] = useState('// Read input from stdin and print output\n');
   const [codingTestCases, setCodingTestCases] = useState<Array<{ input: string; expectedOutput: string }>>([
     { input: '', expectedOutput: '' },
@@ -167,6 +169,8 @@ export default function ExamQuestionsPage() {
               ? {
                   language: codingLanguage,
                   starterCode: codingStarterCode,
+                  functionName: codingFunctionName.trim() || undefined,
+                  requiredLogic: codingRequiredLogic.trim() || undefined,
                   testCases: validCodingCases,
                 }
               : correctAnswer.trim(),
@@ -178,6 +182,8 @@ export default function ExamQuestionsPage() {
       setOptions(DEFAULT_OPTIONS.map((o) => ({ ...o, text: '' })));
       setCorrectAnswer(type === 'TRUE_FALSE' ? 'TRUE' : 'A');
       setExplanation('');
+      setCodingFunctionName('');
+      setCodingRequiredLogic('');
       setCodingTestCases([{ input: '', expectedOutput: '' }]);
       setSuccessMsg('Question added successfully.');
     } catch (err: any) {
@@ -501,6 +507,32 @@ export default function ExamQuestionsPage() {
                           <option value="javascript">JavaScript (Node.js)</option>
                           <option value="python">Python 3</option>
                         </select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                            Function Name (optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={codingFunctionName}
+                            onChange={(e) => setCodingFunctionName(e.target.value)}
+                            placeholder="e.g. solve (blank = stdin)"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
+                            Required Logic (optional)
+                          </label>
+                          <input
+                            type="text"
+                            value={codingRequiredLogic}
+                            onChange={(e) => setCodingRequiredLogic(e.target.value)}
+                            placeholder="e.g. loop, recursion"
+                            className="w-full px-2.5 py-1.5 text-xs border border-neutral-200 rounded-lg bg-white text-neutral-900"
+                          />
+                        </div>
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-neutral-700 mb-1">

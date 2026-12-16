@@ -15,10 +15,21 @@ export interface TestCaseResult {
   timeMs: number;
 }
 
+export interface LogicCheckResult {
+  ok: boolean;
+  missing: string[];
+}
+
 export interface CodeRunSummary {
   passed: number;
   total: number;
   results: TestCaseResult[];
+  logicCheck?: LogicCheckResult;
+}
+
+export interface CodingRunOptions {
+  functionName?: string;
+  requiredLogic?: string;
 }
 
 const MAX_OUTPUT_BYTES = 64 * 1024;
@@ -26,6 +37,139 @@ const EXECUTION_TIMEOUT_MS = 3000;
 
 function normalizeOut(val: string): string {
   return String(val || '').replace(/\r\n/g, '\n').trim();
+}
+
+function stripComments(language: 'javascript' | 'python', code: string): string {
+  if (language === 'python') {
+    return code.replace(/#.*$/gm, '');
+  }
+  return code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+}
+
+export function checkRequiredLogic(
+  language: 'javascript' | 'python',
+  code: string,
+  requiredLogic?: string
+): LogicCheckResult {
+  if (!requiredLogic || !requiredLogic.trim()) {
+    return { ok: true, missing: [] };
+  }
+  const clean = stripComments(language, code);
+  const rules = requiredLogic
+    .split(',')
+    .map((r) => r.trim().toLowerCase())
+    .filter(Boolean);
+
+  const missing: string[] = [];
+  for (const rule of rules) {
+    let matched = false;
+    if (rule === 'loop' || rule === 'loops') {
+      matched =
+        language === 'python'
+          ? /\b(for|while)\b/.test(clean)
+          : /\b(for|while|do)\b|\.(forEach|map|reduce|filter)\s*\(/.test(clean);
+    } else if (rule === 'condition' || rule === 'conditional' || rule === 'if') {
+      matched =
+        language === 'python'
+          ? /\b(if|elif)\b/.test(clean)
+          : /\b(if|switch)\b|\?[^:]+:/.test(clean);
+    } else if (rule === 'function' || rule === 'fn') {
+      matched =
+        language === 'python'
+          ? /\bdef\s+[a-zA-Z_]\w*\s*\(/.test(clean)
+          : /\bfunction\b|=>/.test(clean);
+    } else if (rule === 'recursion' || rule === 'recursive') {
+      const names: string[] = [];
+      if (language === 'python') {
+        const m = clean.matchAll(/\bdef\s+([a-zA-Z_]\w*)\s*\(/g);
+        for (const item of m) names.push(item[1]);
+      } else {
+        const m1 = clean.matchAll(/\bfunction\s+([a-zA-Z_$][\w$]*)\s*\(/g);
+        for (const item of m1) names.push(item[1]);
+        const m2 = clean.matchAll(/\b(?:const|let|var)\s+([a-zA-Z_$][\w$]*)\s*=\s*(?:\([^)]*\)|[a-zA-Z_$][\w$]*)\s*=>/g);
+        for (const item of m2) names.push(item[1]);
+      }
+      matched = names.some((fn) => {
+        const calls = clean.match(new RegExp(`\\b${fn}\\s*\\(`, 'g'));
+        return Boolean(calls && calls.length >= 2);
+      });
+    } else if (rule === 'array' || rule === 'list') {
+      matched = /\[|\bArray\.|\blist\s*\(/.test(clean);
+    } else {
+      matched = clean.toLowerCase().includes(rule);
+    }
+    if (!matched) missing.push(rule);
+  }
+
+  return { ok: missing.length === 0, missing };
+}
+
+function wrapFunctionHarness(
+  language: 'javascript' | 'python',
+  code: string,
+  functionName?: string
+): string {
+  const fn = String(functionName || '').trim();
+  if (!fn || !/^[a-zA-Z_$][\w$]*$/.test(fn)) {
+    return code;
+  }
+
+  if (language === 'python') {
+    return `${code}
+
+# --- HRXam Function Harness ---
+import sys as _hrx_sys, json as _hrx_json
+_hrx_raw = _hrx_sys.stdin.read().strip()
+def _hrx_parse_arg(s):
+    try:
+        return _hrx_json.loads(s)
+    except Exception:
+        return s
+if _hrx_raw == "":
+    _hrx_res = ${fn}()
+else:
+    try:
+        _hrx_parsed = _hrx_json.loads(_hrx_raw)
+        if isinstance(_hrx_parsed, list):
+            _hrx_res = ${fn}(*_hrx_parsed)
+        else:
+            _hrx_res = ${fn}(_hrx_parsed)
+    except Exception:
+        _hrx_parts = [_hrx_parse_arg(p) for p in _hrx_raw.split()]
+        _hrx_res = ${fn}(*_hrx_parts) if len(_hrx_parts) > 1 else ${fn}(_hrx_parts[0])
+if isinstance(_hrx_res, (list, dict)):
+    print(_hrx_json.dumps(_hrx_res))
+elif isinstance(_hrx_res, bool):
+    print("true" if _hrx_res else "false")
+elif _hrx_res is not None:
+    print(_hrx_res)
+`;
+  }
+
+  return `${code}
+
+// --- HRXam Function Harness ---
+(function () {
+  const _fs = require('fs');
+  const _raw = _fs.readFileSync(0, 'utf8').trim();
+  const _parse = (s) => { try { return JSON.parse(s); } catch { return s; } };
+  let _res;
+  if (_raw === '') {
+    _res = ${fn}();
+  } else {
+    try {
+      const _parsed = JSON.parse(_raw);
+      _res = Array.isArray(_parsed) ? ${fn}(..._parsed) : ${fn}(_parsed);
+    } catch {
+      const _parts = _raw.split(/\\s+/).map(_parse);
+      _res = _parts.length > 1 ? ${fn}(..._parts) : ${fn}(_parts[0]);
+    }
+  }
+  if (_res !== undefined && _res !== null) {
+    console.log(typeof _res === 'object' ? JSON.stringify(_res) : String(_res));
+  }
+})();
+`;
 }
 
 export function runSingleTestCase(
@@ -125,7 +269,8 @@ export function runSingleTestCase(
 export async function runCodingTestCases(
   language: string,
   code: string,
-  testCases: CodingTestCase[]
+  testCases: CodingTestCase[],
+  options: CodingRunOptions = {}
 ): Promise<CodeRunSummary> {
   const normLang: 'javascript' | 'python' =
     String(language || '').toLowerCase().includes('py') ? 'python' : 'javascript';
@@ -134,6 +279,7 @@ export async function runCodingTestCases(
     return {
       passed: 0,
       total: testCases.length,
+      logicCheck: checkRequiredLogic(normLang, '', options.requiredLogic),
       results: testCases.map((tc, i) => ({
         index: i + 1,
         input: tc.input,
@@ -146,9 +292,12 @@ export async function runCodingTestCases(
     };
   }
 
+  const logicCheck = checkRequiredLogic(normLang, code, options.requiredLogic);
+  const executableCode = wrapFunctionHarness(normLang, code, options.functionName);
+
   const results: TestCaseResult[] = [];
   for (let i = 0; i < testCases.length; i++) {
-    const res = await runSingleTestCase(normLang, code, testCases[i], i + 1);
+    const res = await runSingleTestCase(normLang, executableCode, testCases[i], i + 1);
     results.push(res);
   }
 
@@ -157,5 +306,6 @@ export async function runCodingTestCases(
     passed,
     total: testCases.length,
     results,
+    logicCheck,
   };
 }

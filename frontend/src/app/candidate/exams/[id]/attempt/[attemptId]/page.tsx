@@ -543,6 +543,7 @@ export default function ExamAttemptPage() {
         objectDetector = objDet;
         faceDetector = faceDet;
         if (objectDetector || faceDetector) setAiActive(true);
+        let consecutiveLookAway = 0;
 
         timerId = setInterval(() => {
           const video = videoRef.current;
@@ -578,6 +579,7 @@ export default function ExamAttemptPage() {
               const faceRes = faceDetector.detectForVideo(video, nowMs);
               const faces = faceRes?.detections || [];
               if (faces.length === 0) {
+                consecutiveLookAway = 0;
                 reportViolation(
                   'NO_FACE_DETECTED',
                   'HIGH',
@@ -586,6 +588,7 @@ export default function ExamAttemptPage() {
                   10000
                 );
               } else if (faces.length > 1) {
+                consecutiveLookAway = 0;
                 reportViolation(
                   'MULTIPLE_FACES',
                   'CRITICAL',
@@ -593,6 +596,28 @@ export default function ExamAttemptPage() {
                   'AI',
                   8000
                 );
+              } else {
+                const kps = faces[0]?.keypoints;
+                if (kps && kps.length >= 3) {
+                  const eyeMidX = (kps[0].x + kps[1].x) / 2;
+                  const eyeDist = Math.abs(kps[1].x - kps[0].x);
+                  const yawRatio = eyeDist > 0.01 ? Math.abs(kps[2].x - eyeMidX) / eyeDist : 0;
+                  if (yawRatio > 0.45) {
+                    consecutiveLookAway += 1;
+                    if (consecutiveLookAway >= 2) {
+                      consecutiveLookAway = 0;
+                      reportViolation(
+                        'LOOKING_AWAY',
+                        'HIGH',
+                        'Candidate repeatedly turned head or looked away from the examination screen.',
+                        'AI',
+                        10000
+                      );
+                    }
+                  } else {
+                    consecutiveLookAway = 0;
+                  }
+                }
               }
             } catch {}
           }

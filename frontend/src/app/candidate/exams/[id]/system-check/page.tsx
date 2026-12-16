@@ -11,9 +11,13 @@ import {
   ArrowLeft,
   ArrowRight,
   ShieldCheck,
+  Monitor,
+  AlertTriangle,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import api from '@/lib/api';
+
+const VIRTUAL_CAM_REGEX = /obs|virtual|manycam|snap camera|xsplit|droidcam|iriun|epoccam|splitcam/i;
 
 export default function SystemCheckPage() {
   const params = useParams();
@@ -26,17 +30,29 @@ export default function SystemCheckPage() {
   const [exam, setExam] = useState<any>(null);
   const [cameraOk, setCameraOk] = useState(false);
   const [micOk, setMicOk] = useState(false);
+  const [displayOk, setDisplayOk] = useState(true);
+  const [virtualCamLabel, setVirtualCamLabel] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!examId) return;
-    api
-      .get(`/candidate/exams/${examId}`)
-      .then((res) => setExam(res.data.exam))
-      .catch((err) => setError(err?.response?.data?.message || 'Failed to load exam details.'));
+    const checkDisplay = () => {
+      const extended = typeof window !== 'undefined' && Boolean((window.screen as any)?.isExtended);
+      setDisplayOk(!extended);
+    };
+    checkDisplay();
+    const screenObj = typeof window !== 'undefined' ? (window.screen as any) : null;
+    screenObj?.addEventListener?.('change', checkDisplay);
+
+    if (examId) {
+      api
+        .get(`/candidate/exams/${examId}`)
+        .then((res) => setExam(res.data.exam))
+        .catch((err) => setError(err?.response?.data?.message || 'Failed to load exam details.'));
+    }
 
     return () => {
+      screenObj?.removeEventListener?.('change', checkDisplay);
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
       }
@@ -46,11 +62,19 @@ export default function SystemCheckPage() {
   const runDeviceCheck = async () => {
     setChecking(true);
     setError(null);
+    setVirtualCamLabel(null);
+    const extended = typeof window !== 'undefined' && Boolean((window.screen as any)?.isExtended);
+    setDisplayOk(!extended);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+      }
+      const videoTrack = stream.getVideoTracks()[0];
+      const trackLabel = videoTrack?.label || '';
+      if (VIRTUAL_CAM_REGEX.test(trackLabel)) {
+        setVirtualCamLabel(trackLabel);
       }
       setCameraOk(stream.getVideoTracks().length > 0);
       setMicOk(stream.getAudioTracks().length > 0);
@@ -65,6 +89,8 @@ export default function SystemCheckPage() {
       setChecking(false);
     }
   };
+
+  const canProceed = cameraOk && micOk && displayOk && !virtualCamLabel;
 
   const handleProceed = () => {
     if (streamRef.current) {
@@ -168,6 +194,33 @@ export default function SystemCheckPage() {
                 )}
               </div>
 
+              <div
+                className={`p-3.5 rounded-xl border flex items-center justify-between ${
+                  displayOk
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Monitor className="w-4 h-4" />
+                  <span className="text-sm font-semibold">Single Display</span>
+                </div>
+                {displayOk ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                ) : (
+                  <span className="text-xs font-bold text-rose-700">External monitor detected</span>
+                )}
+              </div>
+
+              {virtualCamLabel && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span>
+                    Virtual camera detected ({virtualCamLabel}). Please switch to a physical webcam and re-test.
+                  </span>
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={runDeviceCheck}
@@ -181,12 +234,19 @@ export default function SystemCheckPage() {
 
           <div className="pt-4 border-t border-neutral-100 flex flex-col sm:flex-row items-center justify-between gap-3">
             <p className="text-xs text-neutral-500">
-              Ensure your face is clearly visible and you are in a quiet, well-lit room.
+              {!displayOk
+                ? 'Disconnect any external or secondary monitor before proceeding.'
+                : virtualCamLabel
+                  ? 'Virtual cameras are not permitted during proctored exams.'
+                  : !cameraOk || !micOk
+                    ? 'Run the camera & microphone test above to continue.'
+                    : 'All hardware checks passed. You are ready for the waiting room.'}
             </p>
             <button
               type="button"
               onClick={handleProceed}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-bold transition-colors cursor-pointer"
+              disabled={!canProceed}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#0093B8] hover:bg-[#007B9E] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Proceed to Waiting Room
               <ArrowRight className="w-4 h-4" />

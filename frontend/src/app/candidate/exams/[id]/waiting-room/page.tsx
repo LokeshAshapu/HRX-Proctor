@@ -57,12 +57,13 @@ export default function WaitingRoomPage() {
   };
 
   const instructionsList = [
-    'Please keep your camera and microphone turned on throughout the examination.',
-    'Fullscreen mode is mandatory. Exiting fullscreen, switching tabs, or leaving the window will be flagged with a snapshot.',
+    'Please keep your physical webcam and microphone turned on throughout the examination. Virtual cameras (e.g., OBS, ManyCam) are not permitted.',
+    'Single-display environment is mandatory: disconnect any external or secondary monitors before starting.',
+    'Keep your face centered and your gaze on the examination screen. Looking away repeatedly, leaving your seat, or having multiple faces in frame will be flagged.',
+    'Fullscreen mode is mandatory. Exiting fullscreen, switching tabs, losing window focus, right-clicking, or pressing developer/screen-capture shortcuts will be flagged with a snapshot.',
     'Mobile phones, secondary screens, and prohibited electronic devices are monitored by AI sensing and will trigger an evidence capture.',
     'External voices and suspicious background audio are continuously monitored and logged with a snapshot and reason.',
     'If a violation is detected, you will see an on-screen notice, and your exam will continue until you click Submit or the timer ends.',
-    'Official results and answer breakdowns will be released only after the administrator completes evaluation.',
     ...(exam?.instructions ? [exam.instructions] : []),
   ];
 
@@ -93,7 +94,7 @@ export default function WaitingRoomPage() {
                 Hello, {candidateName}!
               </h1>
               <div className="text-sm text-neutral-600 leading-relaxed space-y-1">
-                <p>Welcome to the HRX Proctor online assessment portal.</p>
+                <p>Welcome to the HRXam online assessment portal by HRX Tech Solutions.</p>
                 <p>
                   The next step of your assessment is an AI-proctored online examination. Please review the details and instructions carefully. Good luck!
                 </p>
@@ -164,7 +165,7 @@ export default function WaitingRoomPage() {
                   type="button"
                   onClick={handleStartExam}
                   disabled={!agreed || starting}
-                  className="px-6 py-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+                  className="px-6 py-2.5 rounded-lg bg-[#0093B8] hover:bg-[#007B9E] text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                 >
                   {starting
                     ? 'Starting examination...'

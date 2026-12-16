@@ -20,43 +20,43 @@ export default function AuthSplitShell({
   imageSrc = '/images/login-hero.jpg',
 }: AuthSplitShellProps) {
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-[#ECFAFE] via-[#CFF4FC] to-[#A5EBFA] relative overflow-hidden flex items-center justify-center p-4 sm:p-8 font-sans">
-      {/* Decorative soft sky-blue geometric rings */}
+    <div className="min-h-screen w-full bg-gradient-to-br from-[#F8FAFC] via-[#EEF2FF]/70 to-[#E2E8F0] relative overflow-hidden flex items-center justify-center p-4 sm:p-8 font-sans">
+      {/* Decorative editorial geometric rings */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full border-[36px] border-[#00AEDB]/20"
+        className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full border-[36px] border-[#0F172A]/6"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-16 right-12 w-72 h-72 rounded-full border-[32px] border-[#00AEDB]/15"
+        className="pointer-events-none absolute -top-16 right-12 w-72 h-72 rounded-full border-[32px] border-[#4F46E5]/10"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 left-1/4 w-96 h-96 rounded-full border-[40px] border-[#00AEDB]/20"
+        className="pointer-events-none absolute -bottom-28 left-1/4 w-96 h-96 rounded-full border-[40px] border-[#059669]/8"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-10 -right-20 w-72 h-72 rounded-full border-[30px] border-[#00AEDB]/15"
+        className="pointer-events-none absolute bottom-10 -right-20 w-72 h-72 rounded-full border-[30px] border-[#0F172A]/6"
       />
 
       {/* Outer translucent frame */}
-      <div className="relative z-10 w-full max-w-[940px] rounded-[28px] border border-white/80 p-2 sm:p-2.5 bg-white/50 backdrop-blur-xs shadow-xl shadow-cyan-900/10">
+      <div className="relative z-10 w-full max-w-[940px] rounded-[28px] border border-white/90 p-2 sm:p-2.5 bg-white/70 backdrop-blur-xs shadow-xl shadow-slate-900/10">
         {/* Inner 2-column card */}
-        <div className="grid grid-cols-1 md:grid-cols-12 rounded-[22px] overflow-hidden bg-white shadow-lg border border-cyan-100">
+        <div className="grid grid-cols-1 md:grid-cols-12 rounded-[22px] overflow-hidden bg-white shadow-lg border border-slate-200">
           {/* Left Visual Panel */}
-          <div className="md:col-span-6 relative min-h-[260px] md:min-h-[540px] bg-[#0B1D36] flex flex-col justify-between p-8 sm:p-10 text-white overflow-hidden">
+          <div className="md:col-span-6 relative min-h-[260px] md:min-h-[540px] bg-[#0F172A] flex flex-col justify-between p-8 sm:p-10 text-white overflow-hidden">
             <img
               src={imageSrc}
               alt="Candidate working on laptop"
-              className="absolute inset-0 w-full h-full object-cover object-center"
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-85"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-[#00AEDB]/55 mix-blend-multiply"
+              className="absolute inset-0 bg-[#0F172A]/45 mix-blend-multiply"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-[#0B1D36]/90 via-[#0B1D36]/70/40 to-[#00AEDB]/30/25"
+              className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/90 via-[#0F172A]/35 to-[#4F46E5]/25"
             />
 
             <div className="relative z-10">
@@ -86,7 +86,7 @@ export default function AuthSplitShell({
             <div className="my-auto w-full max-w-sm mx-auto">{children}</div>
 
             <div className="pt-8 mt-6 flex items-center justify-center sm:justify-start gap-2.5">
-              <span className="text-xs font-semibold text-[#00AEDB]">Powered by</span>
+              <span className="text-xs font-semibold text-[#4F46E5]">Powered by</span>
               <img
                 src="/images/hrx-tech-solutions-logo.png"
                 alt="HRX Tech Solutions"

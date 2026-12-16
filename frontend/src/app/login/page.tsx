@@ -146,7 +146,7 @@ function LoginContent() {
             className={`block w-full px-3.5 py-2.5 text-sm border rounded-lg bg-white text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:ring-2 transition-all ${
               emailError
                 ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-                : 'border-neutral-200 focus:border-[#00AEDB] focus:ring-[#00AEDB]/20'
+                : 'border-neutral-200 focus:border-[#4F46E5] focus:ring-[#4F46E5]/20'
             }`}
           />
           {emailError && (
@@ -171,7 +171,7 @@ function LoginContent() {
               autoComplete="new-password"
               placeholder="Enter Password"
               suppressHydrationWarning
-              className="block w-full pl-3.5 pr-10 py-2.5 text-sm border border-neutral-200 rounded-lg bg-white text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:border-[#00AEDB] focus:ring-[#00AEDB]/20 transition-all"
+              className="block w-full pl-3.5 pr-10 py-2.5 text-sm border border-neutral-200 rounded-lg bg-white text-neutral-950 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:border-[#4F46E5] focus:ring-[#4F46E5]/20 transition-all"
             />
             <button
               type="button"
@@ -186,7 +186,7 @@ function LoginContent() {
           <div className="flex justify-end pt-0.5">
             <Link
               href="/support"
-              className="text-xs font-medium text-[#00AEDB] hover:text-[#0093B8] transition-colors"
+              className="text-xs font-medium text-[#4F46E5] hover:text-[#4338CA] transition-colors"
             >
               Forgot Password?
             </Link>
@@ -197,7 +197,7 @@ function LoginContent() {
           type="submit"
           disabled={loading}
           suppressHydrationWarning
-          className="w-full py-2.5 px-4 rounded-lg bg-[#0093B8] hover:bg-[#007B9E] text-white text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#00AEDB] transition-colors disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+          className="w-full py-2.5 px-4 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-sm font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#4F46E5] transition-colors disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
         >
           {loading ? 'Signing in...' : 'Login'}
         </button>
@@ -217,7 +217,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[#ECFAFE] flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-[#00AEDB] border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-[#4F46E5] border-t-transparent rounded-full animate-spin" />
         </div>
       }
     >

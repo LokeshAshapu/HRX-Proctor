@@ -1,56 +1,40 @@
 'use client';
 
 import React from 'react';
-import { ShieldCheck } from 'lucide-react';
 
 interface BrandLogoProps {
   className?: string;
   iconBoxClassName?: string;
   iconClassName?: string;
   textClassName?: string;
-  variant?: 'light' | 'dark'; // 'light' means light text for dark background, 'dark' means dark text for light background
+  variant?: 'light' | 'dark';
   size?: 'sm' | 'md' | 'lg';
 }
 
 export default function BrandLogo({
   className = '',
-  iconBoxClassName,
-  iconClassName,
-  textClassName,
   variant = 'dark',
   size = 'md',
 }: BrandLogoProps) {
-  const sizeConfig = {
-    sm: {
-      box: 'p-1.5 rounded-lg',
-      icon: 'w-4 h-4',
-      text: 'text-lg font-bold tracking-tight',
-    },
-    md: {
-      box: 'p-2 rounded-xl',
-      icon: 'w-5 h-5',
-      text: 'text-xl font-extrabold tracking-tight',
-    },
-    lg: {
-      box: 'p-2 rounded-xl',
-      icon: 'w-6 h-6',
-      text: 'text-2xl font-bold tracking-tight',
-    },
+  const heightClass = {
+    sm: 'h-7',
+    md: 'h-9',
+    lg: 'h-11',
   }[size];
 
-  const defaultTextClass = variant === 'light' ? 'text-white' : 'text-neutral-950';
-  const defaultBoxBg = 'bg-cyan-600 text-white';
+  const isLight = variant === 'light';
 
   return (
-    <div className={`flex items-center space-x-2.5 ${className}`}>
-      <div
-        className={`${iconBoxClassName || `${defaultBoxBg} ${sizeConfig.box}`} flex items-center justify-center shrink-0 shadow-xs`}
-      >
-        <ShieldCheck className={`${iconClassName || sizeConfig.icon}`} />
-      </div>
-      <span className={`${textClassName || sizeConfig.text} ${defaultTextClass}`}>
-        HRX Proctor
-      </span>
+    <div
+      className={`inline-flex items-center shrink-0 ${
+        isLight ? 'bg-white px-3 py-1.5 rounded-xl shadow-xs' : ''
+      } ${className}`}
+    >
+      <img
+        src="/images/hrxam-logo.png"
+        alt="HRXam — Online exam portal by HRX Tech Solutions"
+        className={`${heightClass} w-auto object-contain`}
+      />
     </div>
   );
 }

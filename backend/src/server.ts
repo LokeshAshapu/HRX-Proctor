@@ -10,6 +10,7 @@ const port = process.env.PORT || 5000;
 const server = http.createServer(app);
 
 import { setupSockets } from './sockets/proctorSocket';
+import { emailService } from './services/emailService';
 
 const socketAllowedOrigins = [
   'https://flair.flyhii.in',
@@ -53,6 +54,7 @@ async function connectToDatabase() {
 }
 
 connectToDatabase();
+emailService.startDelayedAnswerKeyScheduler();
 
 server.listen(port, () => {
   console.log(`Server running on port ${port}`);

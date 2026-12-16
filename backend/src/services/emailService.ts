@@ -500,6 +500,108 @@ class EmailService {
       accentColor: ticket.status === 'RESOLVED' ? '#16a34a' : '#2563eb',
     });
   }
+
+  async sendDelayedAnswerKeyEmail(
+    candidate: { name: string; email: string },
+    examTitle: string,
+    summary: { obtainedMarks: number; totalMarks: number; percentage: number; pass: boolean },
+    items: Array<{ questionNumber: number; questionText: string; selectedText: string; correctText: string; isCorrect: boolean }>
+  ): Promise<void> {
+    const lines = [
+      `Hi ${candidate.name},`,
+      `24 hours have passed since your "${examTitle}" submission. Here is your complete result & answer key copy:`,
+      `Final Score: ${summary.obtainedMarks} / ${summary.totalMarks} (${summary.percentage.toFixed(1)}%) — ${summary.pass ? 'PASS' : 'FAIL'}.`,
+      ...items.map(
+        (it) =>
+          `Q${it.questionNumber}: ${it.questionText} | Your Answer: ${it.selectedText} | Correct Answer: ${it.correctText} (${it.isCorrect ? 'Correct' : 'Incorrect'})`
+      ),
+    ];
+    await this.send({
+      to: candidate.email,
+      subject: `Detailed Answer Key & Result Copy: ${examTitle}`,
+      heading: `Detailed Answer Key — ${examTitle}`,
+      bodyLines: lines,
+      accentColor: '#0EA5E9',
+    });
+  }
+
+  startDelayedAnswerKeyScheduler(): void {
+    const trackerFile = path.join(__dirname, '../../temp_storage/answer_key_emailed.json');
+    const formatOpt = (val: any, options: any[]) => {
+      if (val === undefined || val === null || val === '') return 'Not answered';
+      const optList = Array.isArray(options) ? options : [];
+      const resolveSingle = (v: any) => {
+        const key = String(v);
+        const m = optList.find((o: any) => String(o?.id) === key);
+        return m ? `${m.id}. ${m.text}` : key;
+      };
+      return Array.isArray(val) ? val.map(resolveSingle).join(', ') : resolveSingle(val);
+    };
+
+    const processDue = async () => {
+      try {
+        let sentIds: string[] = [];
+        if (fs.existsSync(trackerFile)) {
+          try {
+            sentIds = JSON.parse(fs.readFileSync(trackerFile, 'utf8'));
+          } catch {
+            sentIds = [];
+          }
+        }
+        const sentSet = new Set(sentIds);
+        const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const cutoff7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+        const dueResults = await prisma.result.findMany({
+          where: { createdAt: { lte: cutoff24h, gte: cutoff7d } },
+          take: 25,
+        });
+
+        for (const r of dueResults) {
+          if (sentSet.has(r.id)) continue;
+          const [cand, ex, questions, answers] = await Promise.all([
+            prisma.user.findUnique({ where: { id: r.candidateId }, select: { name: true, email: true } }),
+            prisma.exam.findUnique({ where: { id: r.examId }, select: { title: true } }),
+            prisma.question.findMany({ where: { examId: r.examId }, orderBy: { createdAt: 'asc' } }),
+            prisma.answer.findMany({ where: { attemptId: r.attemptId } }),
+          ]);
+          if (cand?.email) {
+            const items = questions.map((q: any, idx: number) => {
+              const ans = answers.find((a: any) => String(a.questionId) === String(q.id));
+              return {
+                questionNumber: idx + 1,
+                questionText: q.text || `Question ${idx + 1}`,
+                selectedText: ans ? formatOpt(ans.selectedAnswer, q.options as any[]) : 'Not answered',
+                correctText: formatOpt(q.correctAnswer, q.options as any[]),
+                isCorrect: Boolean(ans?.isCorrect),
+              };
+            });
+            await this.sendDelayedAnswerKeyEmail(
+              { name: cand.name, email: cand.email },
+              ex?.title || 'Assessment',
+              {
+                obtainedMarks: r.obtainedMarks,
+                totalMarks: r.totalMarks,
+                percentage: r.percentage || 0,
+                pass: Boolean(r.pass),
+              },
+              items
+            );
+          }
+          sentSet.add(r.id);
+        }
+
+        const dir = path.dirname(trackerFile);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(trackerFile, JSON.stringify(Array.from(sentSet).slice(-500)), 'utf8');
+      } catch (err) {
+        console.warn('[DelayedAnswerKeyScheduler] Check skipped:', (err as any)?.message || err);
+      }
+    };
+
+    // Run every 15 minutes without blocking startup
+    setInterval(processDue, 15 * 60 * 1000);
+  }
 }
 
 export const emailService = new EmailService();

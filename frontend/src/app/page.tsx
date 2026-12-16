@@ -1,211 +1,689 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
-  ShieldCheck,
-  UserCheck,
-  MonitorPlay,
   ArrowRight,
-  Mic,
-  Smartphone,
-  Award,
-  Sparkles,
+  ArrowLeft,
+  CheckCircle2,
+  Camera,
+  ShieldCheck,
+  MonitorCheck,
+  FileSpreadsheet,
+  Quote,
+  UserCheck,
+  Eye,
+  MonitorPlay,
+  HelpCircle,
+  Wifi,
+  ChevronDown,
+  Send,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
-import { getBaseURL } from '@/lib/api';
-import PublicNavbar from '@/components/PublicNavbar';
-import PublicFooter from '@/components/PublicFooter';
-import FlyhiiBranding from '@/components/FlyhiiBranding';
+import api, { getBaseURL } from '@/lib/api';
+import BrandLogo from '@/components/BrandLogo';
+
+const TESTIMONIALS = [
+  {
+    name: 'Aisha Verma',
+    role: 'Software Engineering Candidate',
+    quote:
+      'The fullscreen exam workspace is super clean and distraction-free. I completed my system check in seconds, saw my score immediately after submitting, and got my detailed summary in my inbox.',
+  },
+  {
+    name: 'Rohan Kulkarni',
+    role: 'Technical Assessment Coordinator',
+    quote:
+      'Bulk email onboarding and instant Excel ranking saved our hiring team hours. Every violation snapshot is timestamped clearly without interrupting genuine candidates.',
+  },
+  {
+    name: 'Meera Nair',
+    role: 'University Placement Officer',
+    quote:
+      'Students find HRXam effortless to navigate, and our placement cell exports the ranked top-to-low .xlsx sheet in a single click.',
+  },
+];
+
+const FAQS = [
+  {
+    q: 'How do candidates receive their login credentials?',
+    a: 'Self-registration is disabled for security. Administrators bulk-invite candidate emails from the Admin Portal, and HRXam automatically generates strong passwords and emails each candidate their login details.',
+  },
+  {
+    q: 'What happens if a phone, extra person, or voice is detected?',
+    a: 'HRXam captures a webcam snapshot, logs the exact reason for administrator review, and shows a clear notice to the candidate without abruptly ending their exam.',
+  },
+  {
+    q: 'When do candidates see their results?',
+    a: 'Immediately after clicking Submit, candidates see their score, percentage, pass/fail status, and question-by-question breakdown Ã¢â‚¬â€ and receive the same summary via email.',
+  },
+  {
+    q: 'How can administrators export ranked results?',
+    a: 'In the Admin Results dashboard, click "Export Excel (Top -> Low)" to download an .xlsx workbook sorted automatically from the highest scorer (#1) down to the lowest.',
+  },
+];
 
 export default function LandingPage() {
+  const router = useRouter();
+  const [quickEmail, setQuickEmail] = useState('');
+  const [storyIdx, setStoryIdx] = useState(0);
+  const [storyPaused, setStoryPaused] = useState(false);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [supportForm, setSupportForm] = useState({
+    name: '',
+    email: '',
+    category: 'TECHNICAL',
+    message: '',
+  });
+  const [supportSending, setSupportSending] = useState(false);
+  const [supportSuccess, setSupportSuccess] = useState(false);
+  const [supportError, setSupportError] = useState<string | null>(null);
+
   React.useEffect(() => {
     try {
       fetch(`${getBaseURL()}/health`, { method: 'GET' }).catch(() => {});
     } catch {}
   }, []);
 
+  // Auto-advance testimonials smoothly (pauses on hover/focus)
+  React.useEffect(() => {
+    if (storyPaused) return;
+    const id = setInterval(() => {
+      setStoryIdx((i) => (i + 1) % TESTIMONIALS.length);
+    }, 4500);
+    return () => clearInterval(id);
+  }, [storyPaused]);
+
+  const handleSupportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSupportError(null);
+    const name = supportForm.name.trim();
+    const email = supportForm.email.trim();
+    const message = supportForm.message.trim();
+
+    if (!/^[a-zA-Z\s]{2,60}$/.test(name)) {
+      setSupportError('Please enter your full name using letters and spaces only.');
+      return;
+    }
+    if (!/^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(email)) {
+      setSupportError('Please enter a valid @gmail.com email address.');
+      return;
+    }
+    if (message.length < 10) {
+      setSupportError('Please describe your issue in at least 10 characters.');
+      return;
+    }
+
+    setSupportSending(true);
+    try {
+      await api.post('/support', {
+        name,
+        email,
+        category: supportForm.category,
+        message,
+      });
+      setSupportSuccess(true);
+      setSupportForm({ name: '', email: '', category: 'TECHNICAL', message: '' });
+    } catch (err: any) {
+      setSupportError(
+        err?.response?.data?.message || 'Unable to send support request. Please try again.'
+      );
+    } finally {
+      setSupportSending(false);
+    }
+  };
+
+  const currentStory = TESTIMONIALS[storyIdx];
+
   return (
-    <div className="min-h-screen flex flex-col font-sans bg-white text-neutral-950">
-      <PublicNavbar activePage="home" />
+    <div className="min-h-screen flex flex-col font-sans bg-white text-neutral-900 scroll-smooth">
+      {/* Fixed Top Frosted Ice-Blue Navbar */}
+      <header className="fixed top-0 inset-x-0 z-50 bg-[#ECFAFE]/90 backdrop-blur-md border-b border-cyan-100">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+          <Link href="/" className="hover:opacity-95 transition-opacity">
+            <BrandLogo size="md" variant="dark" />
+          </Link>
 
-      {/* Editorial Ascora-Inspired Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#e8edf5] via-[#f4f1ea] to-[#ffffff] pt-14 pb-20 px-6">
-        {/* Soft atmospheric horizon glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-24 mx-auto h-[420px] max-w-4xl rounded-full bg-gradient-to-tr from-amber-200/35 via-white/60 to-cyan-200/35 blur-3xl"
-        />
-
-        <div className="relative z-10 max-w-6xl mx-auto">
-          {/* Top Floating Trust Badges Row */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-10 text-xs text-neutral-700">
-            <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/75 backdrop-blur-md border border-white shadow-xs">
-              <Award className="w-4 h-4 text-neutral-950" />
-              <span className="font-semibold">HRX Tech Solutions • Official Assessment Portal</span>
-            </div>
-
-            <div className="inline-flex items-center gap-3 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white shadow-xs">
-              <span className="font-bold text-neutral-950">99.9% Integrity</span>
-              <span className="text-neutral-400">|</span>
-              <span className="text-neutral-600">AI + Human Review</span>
-            </div>
-          </div>
-
-          {/* Centered Editorial Display Headline */}
-          <div className="text-center max-w-3xl mx-auto">
-            <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-neutral-600 mb-4">
-              — PROCTORED BY HRX TECH SOLUTIONS —
-            </p>
-            <h1
-              className="text-5xl sm:text-6xl md:text-7xl font-normal tracking-tight text-neutral-950 leading-[1.02] mb-6"
-              style={{ fontFamily: 'var(--font-serif-display), Georgia, serif' }}
-            >
-              A Smarter Way <br />
-              to <span className="italic text-cyan-700">Assess</span>
-            </h1>
-            <p className="text-base sm:text-lg text-neutral-600 max-w-xl mx-auto leading-relaxed mb-8">
-              Fullscreen AI proctoring, real-time device &amp; voice sensing, and admin-verified results built for modern high-stakes examinations.
-            </p>
-
-            {/* Primary & Secondary Pill CTAs */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-14">
-              <Link
-                href="/login"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-neutral-950 hover:bg-neutral-800 text-white text-sm font-bold shadow-lg shadow-neutral-950/15 transition-all"
-              >
-                <span>Candidate Sign In</span>
-                <ArrowRight className="w-4 h-4" />
+          <div className="flex items-center gap-5 sm:gap-7">
+            <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-neutral-600">
+              <Link href="#how-it-works" className="hover:text-[#00AEDB] transition-colors">
+                How it works
               </Link>
-              <Link
-                href="/about"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white/85 hover:bg-white text-neutral-900 border border-neutral-300/80 text-sm font-semibold backdrop-blur-md transition-all"
-              >
-                <Sparkles className="w-4 h-4 text-cyan-600" />
-                <span>How It Works</span>
+              <Link href="#support" className="hover:text-[#00AEDB] transition-colors">
+                Support
               </Link>
-            </div>
-          </div>
-
-          {/* Glassmorphic Portal Cards Showcase */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            <Link
-              href="/about"
-              className="group relative rounded-3xl bg-white/65 hover:bg-white/90 backdrop-blur-xl border border-white shadow-lg shadow-neutral-900/5 p-7 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-5">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500">
-                    01 • Vision
-                  </span>
-                  <div className="w-10 h-10 rounded-2xl bg-neutral-950 text-white flex items-center justify-center">
-                    <Smartphone className="w-5 h-5" />
-                  </div>
-                </div>
-                <h3
-                  className="text-2xl text-neutral-950 mb-2"
-                  style={{ fontFamily: 'var(--font-serif-display), Georgia, serif' }}
-                >
-                  Device &amp; Face Sensing
-                </h3>
-                <p className="text-xs text-neutral-600 leading-relaxed">
-                  Detects mobile phones, secondary screens, and multiple faces with instant snapshot capture.
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-neutral-200/70 flex items-center justify-between text-xs font-bold text-neutral-950">
-                <span>Explore AI Vision</span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </Link>
+            </nav>
 
             <Link
               href="/login"
-              className="group relative rounded-3xl bg-neutral-950 text-white border border-neutral-800 shadow-xl shadow-neutral-950/15 p-7 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#00AEDB] hover:bg-[#0093B8] text-white text-xs font-bold shadow-xs transition-colors"
             >
-              <div>
-                <div className="flex items-center justify-between mb-5">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-cyan-400">
-                    02 • Audio &amp; Focus
-                  </span>
-                  <div className="w-10 h-10 rounded-2xl bg-cyan-600 text-white flex items-center justify-center">
-                    <Mic className="w-5 h-5" />
-                  </div>
-                </div>
-                <h3
-                  className="text-2xl text-white mb-2"
-                  style={{ fontFamily: 'var(--font-serif-display), Georgia, serif' }}
-                >
-                  Continuous Voice Guard
-                </h3>
-                <p className="text-xs text-neutral-300 leading-relaxed">
-                  Monitors external voices, fullscreen locks, and tab switches transparently without disrupting valid test-takers.
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-white/15 flex items-center justify-between text-xs font-bold text-cyan-400">
-                <span>Start Assessment</span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </Link>
-
-            <Link
-              href="/support"
-              className="group relative rounded-3xl bg-white/65 hover:bg-white/90 backdrop-blur-xl border border-white shadow-lg shadow-neutral-900/5 p-7 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-5">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500">
-                    03 • Governance
-                  </span>
-                  <div className="w-10 h-10 rounded-2xl bg-neutral-950 text-white flex items-center justify-center">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                </div>
-                <h3
-                  className="text-2xl text-neutral-950 mb-2"
-                  style={{ fontFamily: 'var(--font-serif-display), Georgia, serif' }}
-                >
-                  Verified Results
-                </h3>
-                <p className="text-xs text-neutral-600 leading-relaxed">
-                  Results are released only after administrator evaluation, with automated email updates at every step.
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-neutral-200/70 flex items-center justify-between text-xs font-bold text-neutral-950">
-                <span>Support &amp; Help Desk</span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-              </div>
+              <span>Login</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
+        </div>
+      </header>
 
-          {/* Bottom Metrics Strip */}
-          <div className="mt-14 pt-8 border-t border-neutral-300/60 flex flex-wrap items-center justify-between gap-6">
-            <div className="flex items-center gap-8">
-              <div>
-                <p className="text-2xl font-extrabold text-neutral-950">100%</p>
-                <p className="text-[11px] font-medium text-neutral-600">Admin-Verified Results</p>
-              </div>
-              <div>
-                <p className="text-2xl font-extrabold text-neutral-950">24/7</p>
-                <p className="text-[11px] font-medium text-neutral-600">AI + Audio Telemetry</p>
-              </div>
-            </div>
+      {/* 1. Full-Viewport Curved Ice-Blue Hero Section */}
+      <section className="min-h-screen flex items-center pt-20 pb-12 px-6 bg-gradient-to-b from-[#ECFAFE] to-[#CFF4FC]/60 rounded-b-[48px] relative overflow-hidden">
+        <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-6 space-y-5">
+            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-neutral-900 leading-[1.12]">
+              Your Online <br />
+              <span className="text-[#00AEDB]">Testing Partner</span>
+            </h1>
+            <p className="text-sm sm:text-base text-neutral-600 max-w-md leading-relaxed">
+              Online exam system for all your testing needs Ã¢â‚¬â€ bulk email onboarding, AI proctoring, instant post-submission results, and ranked Excel exports.
+            </p>
 
-            <FlyhiiBranding variant="dark" size="sm" showLabel />
+            {/* Working Quick Email Form -> navigates to /login with email prefilled */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = quickEmail.trim();
+                router.push(trimmed ? `/login?email=${encodeURIComponent(trimmed)}` : '/login');
+              }}
+              className="pt-2 flex flex-wrap items-center gap-2 max-w-md"
+            >
+              <input
+                type="email"
+                value={quickEmail}
+                onChange={(e) => setQuickEmail(e.target.value)}
+                placeholder="Sign in with your invited email"
+                aria-label="Invited email address"
+                className="flex-1 min-w-[200px] bg-white border border-cyan-100 rounded-md px-4 py-2.5 text-xs text-neutral-900 placeholder:text-neutral-500 shadow-2xs focus:outline-none focus:border-[#00AEDB] focus:ring-2 focus:ring-[#00AEDB]/20"
+              />
+              <button
+                type="submit"
+                className="px-6 py-2.5 rounded-md bg-[#00AEDB] hover:bg-[#0093B8] text-white text-xs font-bold shadow-sm transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Go</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          </div>
 
-            <div className="flex items-center gap-8">
-              <div>
-                <p className="text-2xl font-extrabold text-neutral-950">16-Char</p>
-                <p className="text-[11px] font-medium text-neutral-600">Auto-Strong Passwords</p>
+          {/* Right Portrait + Floating Status Chips */}
+          <div className="lg:col-span-6 flex justify-center lg:justify-end">
+            <div className="relative w-full max-w-[440px]">
+              <div className="mx-auto w-72 sm:w-80 h-80 sm:h-96 rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-white">
+                <img
+                  src="/images/login-hero.jpg"
+                  alt="Candidate in online exam"
+                  className="w-full h-full object-cover object-center"
+                />
               </div>
-              <div>
-                <p className="text-2xl font-extrabold text-neutral-950">Instant</p>
-                <p className="text-[11px] font-medium text-neutral-600">Email Notifications</p>
+
+              <div className="hidden sm:flex items-center gap-2.5 absolute -left-4 top-12 bg-white rounded-xl px-3.5 py-2.5 shadow-lg border border-cyan-100">
+                <span className="w-7 h-7 rounded-lg bg-[#ECFAFE] text-[#00AEDB] flex items-center justify-center">
+                  <Camera className="w-4 h-4" />
+                </span>
+                <div className="text-[11px] leading-tight">
+                  <p className="font-extrabold text-neutral-900">AI Vision</p>
+                  <p className="text-neutral-500">Live Proctoring</p>
+                </div>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-2.5 absolute -right-2 top-24 bg-white rounded-xl px-3.5 py-2.5 shadow-lg border border-emerald-100">
+                <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <CheckCircle2 className="w-4 h-4" />
+                </span>
+                <div className="text-[11px] leading-tight">
+                  <p className="font-extrabold text-neutral-900">Instant Result</p>
+                  <p className="text-neutral-500">Score + Email Sent</p>
+                </div>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-2.5 absolute -right-2 bottom-10 bg-white rounded-xl px-3.5 py-2.5 shadow-lg border border-cyan-100">
+                <span className="w-7 h-7 rounded-lg bg-[#ECFAFE] text-[#00AEDB] flex items-center justify-center">
+                  <FileSpreadsheet className="w-4 h-4" />
+                </span>
+                <div className="text-[11px] leading-tight">
+                  <p className="font-extrabold text-neutral-900">Ranked .XLSX</p>
+                  <p className="text-neutral-500">Top to Low Export</p>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <PublicFooter />
+      {/* 2. "Loved by 1000+ Students and Faculty" 3-Column Feature Grid */}
+      <section className="py-20 px-6 bg-white">
+        <div className="max-w-5xl mx-auto text-center">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">
+            Loved by <span className="text-[#00AEDB]">1000+</span> Students and Faculty
+          </h2>
+
+          <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-10">
+            <div className="flex flex-col items-center text-center space-y-3">
+              <div className="w-20 h-20 rounded-2xl bg-[#ECFAFE] border border-cyan-100 text-[#00AEDB] flex items-center justify-center">
+                <MonitorCheck className="w-9 h-9 stroke-[1.5]" />
+              </div>
+              <h3 className="text-base font-extrabold text-neutral-900">Easy to learn &amp; use</h3>
+              <p className="text-xs text-neutral-600 max-w-xs leading-relaxed">
+                Clean fullscreen exam interface with simple navigation, auto-saved answers, and instant result breakdowns.
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center text-center space-y-3">
+              <div className="w-20 h-20 rounded-2xl bg-[#ECFAFE] border border-cyan-100 text-[#00AEDB] flex items-center justify-center">
+                <Camera className="w-9 h-9 stroke-[1.5]" />
+              </div>
+              <h3 className="text-base font-extrabold text-neutral-900">AI Proctored Integrity</h3>
+              <p className="text-xs text-neutral-600 max-w-xs leading-relaxed">
+                Detects mobile devices, multiple faces, and background speech with timestamped webcam snapshot proof.
+              </p>
+            </div>
+
+            <div className="flex flex-col items-center text-center space-y-3">
+              <div className="w-20 h-20 rounded-2xl bg-[#ECFAFE] border border-cyan-100 text-[#00AEDB] flex items-center justify-center">
+                <ShieldCheck className="w-9 h-9 stroke-[1.5]" />
+              </div>
+              <h3 className="text-base font-extrabold text-neutral-900">Instant Score &amp; Export</h3>
+              <p className="text-xs text-neutral-600 max-w-xs leading-relaxed">
+                Candidates receive results immediately on screen and by email, while admins export ranked .xlsx sheets.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. "Get easily started in 3 simple steps" Horizontal Stepper */}
+      <section className="py-16 px-6 bg-white">
+        <div className="max-w-4xl mx-auto text-center">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">
+            Get easily started in <span className="text-[#00AEDB]">3 simple steps</span>
+          </h2>
+
+          <div className="mt-12 relative grid grid-cols-1 sm:grid-cols-3 gap-8 items-start">
+            <div
+              aria-hidden="true"
+              className="hidden sm:block absolute top-5 left-1/6 right-1/6 h-px bg-sky-100"
+            />
+            {[
+              { num: '1', label: 'Sign In via Email' },
+              { num: '2', label: 'System & Camera Check' },
+              { num: '3', label: 'Take Exam & View Score' },
+            ].map((step) => (
+              <div key={step.num} className="relative z-10 flex flex-col items-center space-y-3">
+                <div className="w-10 h-10 rounded-full bg-[#ECFAFE] border border-cyan-200 text-[#00AEDB] text-xs font-extrabold flex items-center justify-center shadow-2xs">
+                  {step.num}
+                </div>
+                <p className="text-xs sm:text-sm font-bold text-neutral-900">{step.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. How HRXam Works Ã¢â‚¬â€ Integrity Architecture */}
+      <section id="how-it-works" className="py-20 px-6 bg-[#ECFAFE]/50 border-y border-cyan-100 scroll-mt-16">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-neutral-900 tracking-tight">
+              How <span className="text-[#00AEDB]">HRXam</span> Works
+            </h2>
+            <p className="text-sm sm:text-base text-neutral-600 max-w-2xl mx-auto mt-3 leading-relaxed">
+              HRXam is a next-generation remote proctoring platform by HRX Tech Solutions designed to ensure fair, cheat-resistant examinations using real-time browser security, computer vision, and instant score delivery.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-white p-7 rounded-2xl border border-cyan-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div>
+                <div className="w-12 h-12 bg-[#ECFAFE] text-[#00AEDB] border border-cyan-100 rounded-xl flex items-center justify-center mb-5">
+                  <UserCheck className="w-6 h-6" />
+                </div>
+                <h3 className="font-extrabold text-neutral-900 mb-2 text-lg">
+                  1. System Readiness Verification
+                </h3>
+                <p className="text-neutral-600 leading-relaxed text-xs sm:text-sm">
+                  Before an exam begins, candidates undergo a structured technical check ensuring their camera, microphone, fullscreen mode, and network meet proctoring standards.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white p-7 rounded-2xl border border-cyan-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div>
+                <div className="w-12 h-12 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl flex items-center justify-center mb-5">
+                  <Eye className="w-6 h-6" />
+                </div>
+                <h3 className="font-extrabold text-neutral-900 mb-2 text-lg">
+                  2. Continuous Environmental AI Monitoring
+                </h3>
+                <p className="text-neutral-600 leading-relaxed text-xs sm:text-sm">
+                  During the assessment, AI monitors the candidate&apos;s environment in real time. Flags are captured with visual snapshots for mobile devices, multiple faces, external voices, or focus losses.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white p-7 rounded-2xl border border-cyan-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div>
+                <div className="w-12 h-12 bg-[#ECFAFE] text-[#00AEDB] border border-cyan-100 rounded-xl flex items-center justify-center mb-5">
+                  <MonitorPlay className="w-6 h-6" />
+                </div>
+                <h3 className="font-extrabold text-neutral-900 mb-2 text-lg">
+                  3. Real-Time Proctor Supervision &amp; Instant Ranked Results
+                </h3>
+                <p className="text-neutral-600 leading-relaxed text-xs sm:text-sm">
+                  Administrators supervise candidates through a live telemetry dashboard, candidates see and receive their scores by email immediately on submit, and admins export ranked .xlsx sheets in one click.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. "How Can We Assist You?" Integrated Support & Help Center */}
+      <section id="support" className="py-20 px-6 bg-white scroll-mt-16">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-neutral-900 tracking-tight">
+              How Can We <span className="text-[#00AEDB]">Assist You?</span>
+            </h2>
+            <p className="text-sm sm:text-base text-neutral-600 max-w-2xl mx-auto mt-3 leading-relaxed">
+              Find immediate answers for camera setup, fullscreen permissions, and exam troubleshooting, or reach our technical support desk directly below.
+            </p>
+          </div>
+
+          {/* 3 Quick Diagnostic Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-14">
+            <div className="bg-white p-6 rounded-2xl border border-cyan-100 shadow-2xs">
+              <div className="w-10 h-10 bg-[#ECFAFE] text-[#00AEDB] border border-cyan-100 rounded-xl flex items-center justify-center mb-4">
+                <Camera className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-extrabold text-neutral-900 mb-1.5">Webcam &amp; Audio Check</h3>
+              <p className="text-xs text-neutral-600 leading-relaxed">
+                Ensure your camera and microphone are allowed in browser site permissions and no other video app is using them.
+              </p>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-cyan-100 shadow-2xs">
+              <div className="w-10 h-10 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl flex items-center justify-center mb-4">
+                <MonitorCheck className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-extrabold text-neutral-900 mb-1.5">Fullscreen &amp; Display</h3>
+              <p className="text-xs text-neutral-600 leading-relaxed">
+                Keep your examination window in fullscreen mode and avoid switching tabs or using external monitors during the test.
+              </p>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-cyan-100 shadow-2xs">
+              <div className="w-10 h-10 bg-[#ECFAFE] text-[#00AEDB] border border-cyan-100 rounded-xl flex items-center justify-center mb-4">
+                <Wifi className="w-5 h-5" />
+              </div>
+              <h3 className="text-base font-extrabold text-neutral-900 mb-1.5">Network &amp; Reconnect</h3>
+              <p className="text-xs text-neutral-600 leading-relaxed">
+                Your answers auto-save continuously. If your connection flickers, reconnect promptly without closing the exam tab.
+              </p>
+            </div>
+          </div>
+
+          {/* FAQ Accordion + Contact Support Desk Form */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-6 space-y-4">
+              <h3 className="text-lg font-extrabold text-neutral-900 flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-[#00AEDB]" />
+                <span>Frequently Asked Questions</span>
+              </h3>
+              <div className="divide-y divide-sky-100 border border-cyan-100 rounded-2xl bg-[#ECFAFE]/40 px-5">
+                {FAQS.map((item, idx) => {
+                  const isOpen = openFaqIdx === idx;
+                  return (
+                    <div key={item.q} className="py-4">
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                        className="w-full flex items-center justify-between text-left gap-3 cursor-pointer"
+                      >
+                        <span className="text-xs sm:text-sm font-bold text-neutral-900">{item.q}</span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#00AEDB] shrink-0 transition-transform ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {isOpen && (
+                        <p className="mt-2 text-xs text-neutral-600 leading-relaxed">{item.a}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 bg-white rounded-2xl border border-cyan-100 shadow-sm p-6 sm:p-7 space-y-4">
+              <h3 className="text-lg font-extrabold text-neutral-900">Contact Support Desk</h3>
+              {supportSuccess ? (
+                <div className="p-5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs sm:text-sm space-y-2">
+                  <div className="flex items-center gap-2 font-extrabold">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                    <span>Support Ticket Received</span>
+                  </div>
+                  <p className="text-emerald-800">
+                    Thank you! Our proctoring team has received your inquiry and will reply via email.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSupportSuccess(false)}
+                    className="text-xs font-bold text-[#00AEDB] hover:underline cursor-pointer"
+                  >
+                    Send another message
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSupportSubmit} className="space-y-3.5">
+                  {supportError && (
+                    <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{supportError}</span>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={supportForm.name}
+                        onChange={(e) =>
+                          setSupportForm((p) => ({ ...p, name: e.target.value }))
+                        }
+                        placeholder="Your name"
+                        className="w-full px-3.5 py-2 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-[#00AEDB]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                        Email Address
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={supportForm.email}
+                        onChange={(e) =>
+                          setSupportForm((p) => ({ ...p, email: e.target.value }))
+                        }
+                        placeholder="you@gmail.com"
+                        className="w-full px-3.5 py-2 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-[#00AEDB]"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                      Category
+                    </label>
+                    <select
+                      value={supportForm.category}
+                      onChange={(e) =>
+                        setSupportForm((p) => ({ ...p, category: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2 text-xs border border-neutral-200 rounded-lg bg-white focus:outline-none focus:border-[#00AEDB]"
+                    >
+                      <option value="TECHNICAL">Camera / Mic / Technical Issue</option>
+                      <option value="EXAM">Exam Access or Timer</option>
+                      <option value="ACCOUNT">Login / Credentials</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                      Message
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={supportForm.message}
+                      onChange={(e) =>
+                        setSupportForm((p) => ({ ...p, message: e.target.value }))
+                      }
+                      placeholder="Describe your question or issue..."
+                      className="w-full px-3.5 py-2 text-xs border border-neutral-200 rounded-lg focus:outline-none focus:border-[#00AEDB]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={supportSending}
+                    className="w-full py-2.5 px-4 rounded-lg bg-[#00AEDB] hover:bg-[#0093B8] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {supportSending ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Submitting...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Submit Support Request</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. "Trusted by our students" Testimonial Pager */}
+      <section className="py-16 px-6 bg-white">
+        <div className="max-w-2xl mx-auto text-center space-y-6">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">
+            Trusted by our <span className="text-[#00AEDB]">students</span>
+          </h2>
+
+          <div
+            onMouseEnter={() => setStoryPaused(true)}
+            onMouseLeave={() => setStoryPaused(false)}
+            className="bg-[#ECFAFE]/60 border border-cyan-100 rounded-2xl p-7 text-left space-y-5 transition-all duration-500"
+          >
+            <div key={storyIdx} className="flex items-start gap-3 animate-in fade-in duration-500">
+              <Quote className="w-6 h-6 text-[#00AEDB] shrink-0 mt-0.5" />
+              <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                {currentStory.quote}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-cyan-100">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-[#00AEDB] text-white text-xs font-bold flex items-center justify-center">
+                  {currentStory.name
+                    .split(' ')
+                    .map((p) => p[0])
+                    .join('')
+                    .slice(0, 2)}
+                </div>
+                <div>
+                  <p className="text-xs font-extrabold text-neutral-900">{currentStory.name}</p>
+                  <p className="text-[11px] text-neutral-500">{currentStory.role}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs font-bold text-neutral-700">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStoryIdx((i) => (i - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)
+                  }
+                  aria-label="Previous testimonial"
+                  className="p-1.5 rounded-lg hover:bg-white text-neutral-500 hover:text-[#00AEDB] cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="tabular-nums">
+                  {String(storyIdx + 1).padStart(2, '0')} /{' '}
+                  {String(TESTIMONIALS.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setStoryIdx((i) => (i + 1) % TESTIMONIALS.length)}
+                  aria-label="Next testimonial"
+                  className="p-1.5 rounded-lg hover:bg-white text-neutral-500 hover:text-[#00AEDB] cursor-pointer"
+                >
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 7. Soft Ice-Blue Footer */}
+      <footer className="mt-auto bg-[#ECFAFE] border-t border-cyan-100 py-12 px-6">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 text-xs">
+          <div className="space-y-3">
+            <BrandLogo size="sm" variant="dark" />
+            <p className="text-neutral-600 leading-relaxed">
+              Online proctored examination platform by HRX Tech Solutions for secure hiring, assessments, and ranked reporting.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <p className="font-extrabold text-neutral-900">HRXam</p>
+            <ul className="space-y-1.5 text-neutral-600">
+              <li>
+                <Link href="#how-it-works" className="hover:text-[#00AEDB]">
+                  How it works
+                </Link>
+              </li>
+              <li>
+                <Link href="/login" className="hover:text-[#00AEDB]">
+                  Portal Login
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2">
+            <p className="font-extrabold text-neutral-900">Support</p>
+            <ul className="space-y-1.5 text-neutral-600">
+              <li>
+                <Link href="#support" className="hover:text-[#00AEDB]">
+                  Help Center
+                </Link>
+              </li>
+              <li>
+                <Link href="#support" className="hover:text-[#00AEDB]">
+                  Camera &amp; Mic Guide
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="space-y-2">
+            <p className="font-extrabold text-neutral-900">Organization</p>
+            <p className="text-neutral-600">HRX Tech Solutions</p>
+            <p className="text-neutral-500">
+              &copy; {new Date().getFullYear()} HRX Tech Solutions.
+            </p>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

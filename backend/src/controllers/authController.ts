@@ -129,24 +129,7 @@ export const login = async (req: Request, res: Response, next: NextFunction) => 
       }
     }
 
-    // Strict portal segregation checks:
-    if (portalRole === 'ADMIN') {
-      if (!isAdminEmail(normalizedEmail)) {
-        return res.status(403).json({
-          success: false,
-          message: 'Access denied. Administrator portal accepts admin credentials only (admin@flair.local). Candidate credentials cannot be used here.'
-        });
-      }
-    } else if (portalRole === 'CANDIDATE') {
-      if (isAdminEmail(normalizedEmail)) {
-        return res.status(403).json({
-          success: false,
-          message: 'Administrator credentials cannot be used for candidate login. Please use the Administrator Sign In portal.'
-        });
-      }
-    }
-
-    // Resilient case-insensitive candidate & admin user lookup
+    // Resilient case-insensitive candidate & admin user lookup (RBAC routes by user.role)
     let user = await prisma.user.findFirst({
       where: { email: { equals: normalizedEmail, mode: 'insensitive' } }
     });
@@ -158,39 +141,6 @@ export const login = async (req: Request, res: Response, next: NextFunction) => 
     // Auto-heal email in DB if it was previously saved with casing differences
     if (user.email !== normalizedEmail) {
       prisma.user.update({ where: { id: user.id }, data: { email: normalizedEmail } }).catch(() => {});
-    }
-
-    // Role-based credential authorization:
-    if (portalRole === 'ADMIN') {
-      if (user.role !== Role.ADMIN && user.role !== Role.PROCTOR) {
-        return res.status(403).json({ 
-          success: false, 
-          message: 'Access denied. Candidate credentials cannot be used to log into the administrator portal.' 
-        });
-      }
-    } else if (portalRole === 'CANDIDATE') {
-      if (user.role === Role.ADMIN || user.role === Role.PROCTOR) {
-        return res.status(403).json({ 
-          success: false, 
-          message: 'Administrator accounts cannot log in through the candidate portal. Please sign in via the Administrator portal.' 
-        });
-      }
-      if (user.role !== Role.CANDIDATE) {
-        return res.status(403).json({ 
-          success: false, 
-          message: 'Access denied. Candidate portal accepts candidate credentials only.' 
-        });
-      }
-    } else {
-      // Fallback safeguard when portalRole is not specified
-      if (user.role === Role.ADMIN || user.role === Role.PROCTOR) {
-        if (!isAdminEmail(normalizedEmail)) {
-          return res.status(403).json({ 
-            success: false, 
-            message: 'Access denied. Unauthorized administrator credentials.' 
-          });
-        }
-      }
     }
 
     // Robust password verification: support exact raw password and trimmed password

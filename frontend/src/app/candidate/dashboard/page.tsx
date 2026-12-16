@@ -624,32 +624,37 @@ export default function CandidateDashboard() {
 
                 <div className="p-4 border-t border-neutral-100 bg-neutral-50/50 rounded-b-2xl">
                   {canRewrite ? (
-                    <Link 
-                      href={`/candidate/exams/${exam.id}/system-check`}
-                      className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-neutral-950 hover:bg-neutral-900 text-white shadow-md hover:shadow-lg hover:shadow-neutral-950/25 transition-all text-sm group cursor-pointer"
-                    >
-                      <span>Rewrite Examination</span>
-                      <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                    </Link>
-                  ) : isPendingVerification ? (
-                    <div className="flex items-center justify-center w-full py-3.5 px-4 rounded-xl font-bold bg-amber-50 text-amber-800 border border-amber-200/80 cursor-default shadow-xs text-sm">
-                      <Clock className="w-4 h-4 mr-2 text-amber-600 animate-pulse shrink-0" />
-                      <span>Pending Verification (Result via Email)</span>
-                    </div>
-                  ) : isApproved ? (
-                    <div className="flex items-center justify-center w-full py-3.5 px-4 rounded-xl font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default text-sm">
-                      <CheckCircle2 className="w-4 h-4 mr-2 text-emerald-600 shrink-0" />
-                      <span>Evaluated — Result Sent to Email</span>
-                    </div>
-                  ) : isRejected ? (
-                    <div className="flex items-center justify-center w-full py-3.5 px-4 rounded-xl font-bold bg-rose-50 text-rose-700 border border-rose-200 cursor-default text-sm">
-                      Verification Rejected (See Email)
+                    <div className="space-y-2">
+                      <Link 
+                        href={`/candidate/exams/${exam.id}/system-check`}
+                        className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-neutral-950 hover:bg-neutral-900 text-white shadow-md hover:shadow-lg hover:shadow-neutral-950/25 transition-all text-sm group cursor-pointer"
+                      >
+                        <span>Rewrite Examination</span>
+                        <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+                      </Link>
+                      {exam.attemptId && (
+                        <Link 
+                          href={`/candidate/exams/${exam.id}/result/${exam.attemptId}`}
+                          className="flex items-center justify-center w-full py-2.5 rounded-xl font-bold bg-white hover:bg-neutral-50 text-neutral-700 hover:text-neutral-950 border border-neutral-200 text-xs transition-colors cursor-pointer shadow-2xs"
+                        >
+                          View Previous Result
+                        </Link>
+                      )}
                     </div>
                   ) : isCompleted ? (
-                    <div className="flex items-center justify-center w-full py-3.5 px-4 rounded-xl font-bold bg-amber-50 text-amber-800 border border-amber-200/80 cursor-default shadow-xs text-sm">
-                      <Clock className="w-4 h-4 mr-2 text-amber-600 animate-pulse shrink-0" />
-                      <span>Pending Verification (Result via Email)</span>
-                    </div>
+                    exam.attemptId ? (
+                      <Link 
+                        href={`/candidate/exams/${exam.id}/result/${exam.attemptId}`}
+                        className="flex items-center justify-center w-full py-3.5 rounded-xl font-bold bg-neutral-950 hover:bg-neutral-900 text-white shadow-md hover:shadow-lg transition-all text-sm"
+                      >
+                        View Result
+                      </Link>
+                    ) : (
+                      <div className="flex items-center justify-center w-full py-3.5 px-4 rounded-xl font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default text-sm">
+                        <CheckCircle2 className="w-4 h-4 mr-2 text-emerald-600 shrink-0" />
+                        <span>Submitted • Result Emailed</span>
+                      </div>
+                    )
                   ) : isInProgress ? (
                     <Link 
                       href={`/candidate/exams/${exam.id}/attempt/${exam.attemptId}`}

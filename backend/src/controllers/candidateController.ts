@@ -245,23 +245,97 @@ export const getAttemptResult = async (req: AuthRequest, res: Response, next: Ne
       return res.status(404).json({ success: false, message: 'Result not found for this attempt' });
     }
 
+    // Enforce ownership so candidates cannot access another candidate's result (IDOR protection)
+    const requesterId = req.user?.userId || (req.user as any)?.id;
+    const ownerId = result?.candidateId || attempt?.candidateId;
+    if (requesterId && ownerId && String(ownerId) !== String(requesterId)) {
+      return res.status(403).json({ success: false, message: 'Forbidden: You can only access your own examination result.' });
+    }
+
     const effectiveExamId = result?.exam?.id || result?.examId || attempt?.examId;
     const effectiveAttemptId = result?.attemptId || attempt?.id;
 
-    // Results and detailed scores are delivered strictly via email, not displayed on the site
+    const formatOptionLabel = (val: any, options: any[]) => {
+      if (val === undefined || val === null || val === '') return 'Not answered';
+      const optList = Array.isArray(options) ? options : [];
+      const resolveSingle = (v: any) => {
+        const key = String(v);
+        const match = optList.find((o: any) => String(o?.id) === key);
+        return match ? `${match.id}. ${match.text}` : key;
+      };
+      return Array.isArray(val) ? val.map(resolveSingle).join(', ') : resolveSingle(val);
+    };
+
+    // Return evaluated score summary immediately, but withhold detailed answer key for 24 hours to prevent copying
+    const submittedAtMs = new Date(attempt?.submittedAt || result?.createdAt || Date.now()).getTime();
+    const answerKeyAvailableAt = new Date(submittedAtMs + 24 * 60 * 60 * 1000);
+    const answerKeyReleased = Date.now() >= answerKeyAvailableAt.getTime();
+
+    const questions = await prisma.question.findMany({ where: { examId: effectiveExamId }, orderBy: { createdAt: 'asc' } });
+    const answers = await prisma.answer.findMany({ where: { attemptId: effectiveAttemptId } });
+
+    const answersBreakdown = questions.map((q: any, idx: number) => {
+      const ans = answers.find((a: any) => String(a.questionId) === String(q.id));
+      const candidateSelectedAnswer = ans ? ans.selectedAnswer : null;
+      const isAttempted = Boolean(ans && ans.selectedAnswer !== undefined && ans.selectedAnswer !== null && ans.selectedAnswer !== '');
+
+      let isCorrect = false;
+      if (ans && typeof ans.isCorrect === 'boolean') {
+        isCorrect = ans.isCorrect;
+      } else if (isAttempted) {
+        isCorrect = JSON.stringify(candidateSelectedAnswer) === JSON.stringify(q.correctAnswer);
+      }
+
+      return {
+        questionNumber: idx + 1,
+        questionId: q.id,
+        questionText: q.text || q.questionText || `Question ${idx + 1}`,
+        type: q.type || 'SINGLE_CHOICE',
+        imageUrl: q.imageUrl || undefined,
+        options: q.options || [],
+        marks: q.marks || 1,
+        negativeMarks: q.negativeMarks || 0,
+        marksAwarded: ans?.marksAwarded ?? (isCorrect ? (q.marks || 1) : 0),
+        candidateSelectedAnswer,
+        candidateSelectedText: isAttempted ? formatOptionLabel(candidateSelectedAnswer, q.options) : 'Not answered',
+        correctAnswer: q.correctAnswer,
+        correctAnswerText: formatOptionLabel(q.correctAnswer, q.options),
+        explanation: q.explanation || '',
+        isCorrect,
+        isAttempted,
+        isMarkedForReview: ans?.isMarkedForReview || false,
+        answeredAt: ans?.savedAt || ans?.createdAt || null
+      };
+    });
+
+    const totalMarksCalc = questions.reduce((acc, q) => acc + (q.marks || 1), 0);
+    const obtainedMarksCalc = answersBreakdown.reduce((acc, a) => acc + a.marksAwarded, 0);
+    const pctCalc = totalMarksCalc > 0 ? Math.round((obtainedMarksCalc / totalMarksCalc) * 100) : 0;
+
     return res.status(200).json({
       success: true,
-      emailOnly: true,
-      pendingReview: !result || result.status !== 'APPROVED',
-      result: {
-        id: result?.id || effectiveAttemptId,
-        _id: result?.id || effectiveAttemptId,
+      pendingReview: false,
+      answerKeyReleased,
+      answerKeyAvailableAt,
+      result: result ? withMongoId({ ...result, examId: result.exam || result.examId }) : {
+        id: effectiveAttemptId,
+        _id: effectiveAttemptId,
         attemptId: effectiveAttemptId,
-        examId: result?.exam ? withMongoId(result.exam) : effectiveExamId,
-        status: result?.status || 'PENDING',
-        createdAt: result?.createdAt || attempt?.submittedAt || new Date(),
+        candidateId: attempt?.candidateId,
+        examId: effectiveExamId,
+        totalQuestions: questions.length,
+        attempted: answers.length,
+        correct: answersBreakdown.filter(a => a.isCorrect).length,
+        wrong: answersBreakdown.filter(a => a.isAttempted && !a.isCorrect).length,
+        unanswered: Math.max(0, questions.length - answers.length),
+        totalMarks: totalMarksCalc,
+        obtainedMarks: obtainedMarksCalc,
+        percentage: pctCalc,
+        pass: pctCalc >= 40,
+        timeTaken: 0,
+        status: 'PENDING'
       },
-      answers: [],
+      answers: answerKeyReleased ? answersBreakdown : []
     });
   } catch (err) {
     next(err);

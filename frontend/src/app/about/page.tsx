@@ -11,21 +11,17 @@ export default function AboutPage() {
       
       <main className="flex-1 py-16 px-6 sm:px-12 max-w-4xl mx-auto w-full">
         <div className="text-center mb-12">
-          <div className="inline-flex items-center space-x-2 bg-neutral-100 text-neutral-950 border border-neutral-200 px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider mb-5">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Integrity Architecture</span>
-          </div>
           <h1 className="text-4xl sm:text-5xl font-extrabold text-neutral-900 tracking-tight mb-4">
-            How HRX Proctor Works
+            How <span className="text-[#00AEDB]">HRXam</span> Works
           </h1>
           <p className="text-lg text-neutral-600 max-w-2xl mx-auto leading-relaxed">
-            HRX Proctor is a next-generation remote proctoring platform designed to ensure fair, cheat-resistant examinations using real-time browser security, computer vision, and secure evidence storage.
+            HRXam is a next-generation remote proctoring platform by HRX Tech Solutions designed to ensure fair, cheat-resistant examinations using real-time browser security, computer vision, and instant score delivery.
           </p>
         </div>
 
         <div className="space-y-6">
-          <div className="bg-white p-7 rounded-2xl border border-neutral-200 shadow-xs flex items-start space-x-5">
-            <div className="w-12 h-12 bg-neutral-100 text-neutral-950 rounded-xl flex items-center justify-center shrink-0 mt-1">
+          <div className="bg-white p-7 rounded-2xl border border-cyan-100 shadow-xs flex items-start space-x-5">
+            <div className="w-12 h-12 bg-[#ECFAFE] text-[#00AEDB] border border-cyan-100 rounded-xl flex items-center justify-center shrink-0 mt-1">
               <UserCheck className="w-6 h-6" />
             </div>
             <div>
@@ -48,8 +44,8 @@ export default function AboutPage() {
             </div>
           </div>
 
-          <div className="bg-white p-7 rounded-2xl border border-neutral-200 shadow-xs flex items-start space-x-5">
-            <div className="w-12 h-12 bg-neutral-100 text-neutral-950 rounded-xl flex items-center justify-center shrink-0 mt-1">
+          <div className="bg-white p-7 rounded-2xl border border-cyan-100 shadow-xs flex items-start space-x-5">
+            <div className="w-12 h-12 bg-[#ECFAFE] text-[#00AEDB] border border-cyan-100 rounded-xl flex items-center justify-center shrink-0 mt-1">
               <MonitorPlay className="w-6 h-6" />
             </div>
             <div>
@@ -64,7 +60,7 @@ export default function AboutPage() {
         <div className="mt-14 text-center flex flex-col sm:flex-row items-center justify-center gap-4">
           <Link 
             href="/login" 
-            className="w-full sm:w-auto px-6 py-3 bg-neutral-950 text-white font-bold rounded-xl hover:bg-neutral-900 transition shadow-sm text-sm"
+            className="w-full sm:w-auto px-6 py-3 bg-[#00AEDB] text-white font-bold rounded-lg hover:bg-[#0093B8] transition shadow-sm text-sm"
           >
             Candidate Sign In
           </Link>

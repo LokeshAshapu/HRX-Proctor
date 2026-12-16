@@ -625,35 +625,59 @@ export class GoogleDriveService {
     const passStatus = evaluation.passed ? 'PASSED' : 'FAILED';
     const statusColor = evaluation.passed ? '#059669' : '#dc2626';
 
+    const formatOption = (val: any, options: any[]) => {
+      if (val === undefined || val === null || val === '') return 'Not Answered';
+      const optList = Array.isArray(options) ? options : [];
+      const resolveSingle = (v: any) => {
+        const key = String(v);
+        const match = optList.find((o: any) => String(o?.id) === key);
+        return match ? `${match.id}. ${match.text}` : key;
+      };
+      return Array.isArray(val) ? val.map(resolveSingle).join(', ') : resolveSingle(val);
+    };
+
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Examination Report - ${candidate.name} - ${examination.title}</title>
+  <title>HRXam Examination Report - ${candidate.name} - ${examination.title}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #1e293b; padding: 24px; margin: 0; }
-    .card { background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 24px; max-width: 900px; margin: 0 auto 24px auto; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f9ff; color: #1e293b; padding: 24px; margin: 0; }
+    .toolbar { max-width: 900px; margin: 0 auto 14px auto; display: flex; justify-content: flex-end; gap: 10px; }
+    .btn-print { background: #0ea5e9; color: #fff; border: none; border-radius: 8px; padding: 9px 16px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .btn-print:hover { background: #0284c7; }
+    .btn-save { background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 16px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .card { background: #ffffff; border-radius: 12px; border: 1px solid #e0f2fe; padding: 24px; max-width: 900px; margin: 0 auto 24px auto; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
     .header { border-bottom: 2px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
     .title { font-size: 22px; font-weight: bold; color: #0f172a; margin: 0; }
     .badge { font-weight: bold; padding: 6px 14px; border-radius: 20px; color: #fff; background: ${statusColor}; font-size: 13px; }
     .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
-    .stat { background: #f1f5f9; padding: 12px 16px; border-radius: 8px; }
+    .stat { background: #f8fafc; padding: 12px 16px; border-radius: 8px; border: 1px solid #e2e8f0; }
     .stat-label { font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 600; }
     .stat-val { font-size: 18px; font-weight: bold; color: #0f172a; margin-top: 4px; }
-    .q-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 16px; background: #fff; }
+    .q-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 16px; background: #fff; page-break-inside: avoid; }
     .q-correct { border-left: 6px solid #10b981; }
     .q-wrong { border-left: 6px solid #ef4444; }
     .q-unanswered { border-left: 6px solid #94a3b8; }
     .q-title { font-weight: 600; font-size: 15px; margin-bottom: 8px; color: #0f172a; }
-    .ans-row { display: flex; gap: 24px; font-size: 14px; margin-top: 8px; }
+    .ans-row { display: flex; flex-wrap: wrap; gap: 20px; font-size: 14px; margin-top: 8px; }
     .violation-tag { background: #fee2e2; color: #991b1b; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; display: inline-block; margin-right: 8px; }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .no-print { display: none !important; }
+      .card { box-shadow: none; border: none; max-width: 100%; }
+    }
   </style>
 </head>
 <body>
+  <div class="toolbar no-print">
+    <button type="button" class="btn-print" onclick="window.print()">Print / Save PDF</button>
+    <button type="button" class="btn-save" onclick="(function(){var b=new Blob([document.documentElement.outerHTML],{type:'text/html'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=document.title.replace(/[^a-z0-9_-]+/gi,'_')+'.html';a.click();})()">Save HTML</button>
+  </div>
   <div class="card">
     <div class="header">
       <div>
-        <h1 class="title">Flair - Examination & Answers Report</h1>
+        <h1 class="title">HRXam - Examination &amp; Answers Report</h1>
         <p style="margin: 4px 0 0 0; color: #64748b; font-size: 14px;">Exam: <strong>${examination.title}</strong> | Candidate: <strong>${candidate.name}</strong> (${candidate.email || 'N/A'})</p>
       </div>
       <div class="badge">${passStatus} (${evaluation.percentage.toFixed(1)}%)</div>
@@ -665,7 +689,7 @@ export class GoogleDriveService {
       <div class="stat"><div class="stat-label">Proctor Risk Score</div><div class="stat-val">${evaluation.riskScore} / 100 (${evaluation.violationsCount} Violations)</div></div>
     </div>
 
-    <h3>Proctoring & Violation Audit Log (${proctoringViolations.length})</h3>
+    <h3>Proctoring &amp; Violation Audit Log (${proctoringViolations.length})</h3>
     ${proctoringViolations.length === 0 ? '<p style="color:#64748b;">No violations detected during this exam session. Clean attempt!</p>' : `
       <ul style="padding-left: 20px;">
         ${proctoringViolations.map((v: any) => `
@@ -673,7 +697,7 @@ export class GoogleDriveService {
             <span class="violation-tag">${v.type} (${v.severity})</span>
             <span>${v.description || 'Violation detected'}</span>
             <small style="color:#64748b; margin-left:8px;">[${new Date(v.detectedAt).toLocaleTimeString()}]</small>
-            ${v.screenshotUrl ? `<a href="${v.screenshotUrl}" target="_blank" style="margin-left: 8px; color: #2563eb; font-weight: 500;">[View Proof]</a>` : ''}
+            ${v.screenshotUrl ? `<a href="${v.screenshotUrl}" target="_blank" style="margin-left: 8px; color: #0ea5e9; font-weight: 500;">[View Proof]</a>` : ''}
           </li>
         `).join('')}
       </ul>
@@ -682,12 +706,14 @@ export class GoogleDriveService {
     <h3 style="margin-top: 28px;">Candidate Answers Breakdown (${answersBreakdown.length} Questions)</h3>
     ${answersBreakdown.map((q: any) => {
       const cls = q.candidateSelectedAnswer == null ? 'q-unanswered' : (q.isCorrect ? 'q-correct' : 'q-wrong');
+      const candText = formatOption(q.candidateSelectedAnswer, q.options);
+      const corrText = formatOption(q.correctAnswer, q.options);
       return `
         <div class="q-box ${cls}">
           <div class="q-title">Q${q.questionNumber}: ${q.questionText} (${q.marks} Marks)</div>
           <div class="ans-row">
-            <div>Candidate Answer: <strong style="color: ${q.isCorrect ? '#059669' : '#dc2626'}">${q.candidateSelectedAnswer !== null ? JSON.stringify(q.candidateSelectedAnswer) : 'Not Answered'}</strong></div>
-            <div>Correct Answer: <strong>${JSON.stringify(q.correctAnswer)}</strong></div>
+            <div>Candidate Answer: <strong style="color: ${q.isCorrect ? '#059669' : '#dc2626'}">${candText}</strong></div>
+            <div>Correct Answer: <strong>${corrText}</strong></div>
             <div>Status: <strong>${q.isCorrect ? 'Correct (+'+q.marks+')' : (q.candidateSelectedAnswer ? 'Incorrect' : 'Unanswered')}</strong></div>
           </div>
         </div>

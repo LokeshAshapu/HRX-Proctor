@@ -33,6 +33,7 @@ import {
   BookOpen,
   ChevronDown
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import api from '@/lib/api';
 import { sanitizeSearchInput } from '@/lib/sanitize';
 
@@ -314,6 +315,41 @@ export default function AdminResultsPage() {
     }
   };
 
+  const handleExportExcel = () => {
+    const sorted = [...filteredResults].sort((a, b) => {
+      const scoreDiff = (b.obtainedMarks ?? 0) - (a.obtainedMarks ?? 0);
+      if (scoreDiff !== 0) return scoreDiff;
+      const pctDiff = (b.percentage ?? 0) - (a.percentage ?? 0);
+      if (pctDiff !== 0) return pctDiff;
+      return (a.timeTaken ?? 0) - (b.timeTaken ?? 0);
+    });
+
+    const rows = sorted.map((r, idx) => ({
+      Rank: idx + 1,
+      'Candidate Name': r.candidateId?.name || 'Candidate',
+      Email: r.candidateId?.email || '',
+      Examination: r.examId?.title || 'Assessment',
+      'Obtained Marks': r.obtainedMarks ?? 0,
+      'Total Marks': r.totalMarks ?? 0,
+      'Percentage (%)': Math.round(r.percentage ?? 0),
+      Outcome: r.pass ? 'PASS' : 'FAIL',
+      Violations: r.violations ?? 0,
+      'Risk Score': r.riskScore ?? 0,
+      'Verification Status': r.status || 'PENDING',
+      'Submitted At': r.attemptId?.submittedAt
+        ? new Date(r.attemptId.submittedAt).toLocaleString()
+        : r.createdAt
+        ? new Date(r.createdAt).toLocaleString()
+        : '',
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Ranked Results');
+    const examTag = selectedExamFilter !== 'ALL' ? `_${selectedExamFilter.slice(-6)}` : '';
+    XLSX.writeFile(wb, `HRX_Proctor_Results_Ranked${examTag}.xlsx`);
+  };
+
   return (
     <div className="min-h-screen bg-white text-neutral-800 flex flex-col font-sans selection:bg-neutral-900/20">
       {/* Top Bar Header */}
@@ -321,7 +357,7 @@ export default function AdminResultsPage() {
         <div className="max-w-7xl mx-auto w-full px-6 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           {/* Left: Page Title */}
           <div className="flex items-center space-x-3.5">
-            <div className="p-2 bg-neutral-100 text-cyan-600 rounded-xl border border-neutral-200 shadow-2xs shrink-0">
+            <div className="p-2 bg-[#ECFAFE] text-[#00AEDB] rounded-xl border border-cyan-100 shadow-2xs shrink-0">
               <BarChart3 className="w-5 h-5" />
             </div>
             <div>
@@ -336,6 +372,16 @@ export default function AdminResultsPage() {
 
           {/* Right: Action */}
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={filteredResults.length === 0}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-2xs cursor-pointer flex items-center h-8.5 shrink-0 whitespace-nowrap active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Export results sorted from top scorer to lowest scorer (.xlsx)"
+            >
+              <Download className="w-3.5 h-3.5 mr-1.5" />
+              Export Excel (Top &rarr; Low)
+            </button>
             <button 
               type="button"
               onClick={handleRefresh}
@@ -732,7 +778,7 @@ export default function AdminResultsPage() {
             {/* Modal Body */}
             <div className="p-6 overflow-y-auto space-y-6 text-sm">
               {/* Score Highlight Header */}
-              <div className="bg-neutral-950 text-white p-6 rounded-2xl flex items-center justify-between shadow-sm">
+              <div className="bg-gradient-to-r from-[#00AEDB] to-[#0B1D36] text-white p-6 rounded-2xl flex items-center justify-between shadow-sm">
                 <div>
                   <p className="text-xs font-bold text-neutral-200 uppercase tracking-wider mb-1">Final Result</p>
                   <div className="flex items-baseline space-x-3">

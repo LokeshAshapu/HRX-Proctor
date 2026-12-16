@@ -16,7 +16,6 @@ import {
   LogOut,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
-import FlyhiiBranding from '@/components/FlyhiiBranding';
 import api from '@/lib/api';
 
 const NAV_ITEMS = [
@@ -85,17 +84,14 @@ export default function AdminSidebar() {
 
   const sidebarContent = (
     <>
-      <div className="p-5 border-b border-white/10 shrink-0 space-y-3 flex items-center justify-between md:block">
-        <div className="space-y-3 flex-1">
-          <Link href="/admin/monitoring" className="hover:opacity-95 transition-opacity block">
-            <BrandLogo size="md" variant="light" />
-          </Link>
-          <FlyhiiBranding variant="light" size="sm" className="w-full justify-center" />
-        </div>
+      <div className="p-5 border-b border-cyan-100 shrink-0 flex items-center justify-between">
+        <Link href="/admin/monitoring" className="hover:opacity-95 transition-opacity block">
+          <BrandLogo size="md" variant="dark" />
+        </Link>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="md:hidden p-2 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10"
+          className="md:hidden p-2 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-white"
           aria-label="Close navigation"
         >
           <X className="w-5 h-5" />
@@ -121,22 +117,26 @@ export default function AdminSidebar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`px-4 py-3 rounded-xl transition-all flex items-center justify-between ${
+              className={`px-4 py-2.5 rounded-xl transition-all flex items-center justify-between text-xs sm:text-sm ${
                 isActive
-                  ? 'bg-white text-neutral-950 font-bold shadow-sm'
-                  : 'text-neutral-200 hover:text-white hover:bg-white/10 font-medium'
+                  ? 'bg-[#00AEDB] text-white font-bold shadow-xs'
+                  : 'text-neutral-700 hover:text-[#00AEDB] hover:bg-white font-semibold'
               }`}
             >
               <div className="flex items-center min-w-0">
                 <Icon
-                  className={`w-5 h-5 mr-3 shrink-0 ${
-                    isActive ? 'text-cyan-600' : 'text-neutral-300'
+                  className={`w-4.5 h-4.5 mr-3 shrink-0 ${
+                    isActive ? 'text-white' : 'text-neutral-400'
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
               </div>
               {badgeCount > 0 && (
-                <span className="bg-cyan-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full ml-2 shrink-0">
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ml-2 shrink-0 ${
+                    isActive ? 'bg-white text-[#00AEDB]' : 'bg-[#00AEDB] text-white'
+                  }`}
+                >
                   {badgeCount}
                 </span>
               )}
@@ -146,16 +146,16 @@ export default function AdminSidebar() {
       </nav>
 
       {/* Sidebar Footer: Admin Profile & Sign Out */}
-      <div className="p-4 border-t border-white/10 shrink-0 space-y-3 bg-neutral-950">
+      <div className="p-4 border-t border-cyan-100 shrink-0 space-y-3 bg-white/70">
         <div className="flex items-center space-x-2.5">
-          <div className="w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center font-bold text-xs border border-white/20 shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[#00AEDB] text-white flex items-center justify-center font-bold text-xs shrink-0">
             {initials}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-white truncate">
+            <p className="text-xs font-bold text-neutral-900 truncate">
               {adminProfile?.name || 'Administrator'}
             </p>
-            <p className="text-[11px] text-neutral-400 truncate">
+            <p className="text-[11px] text-neutral-500 truncate">
               {adminProfile?.email || 'admin@flair.local'}
             </p>
           </div>
@@ -163,7 +163,7 @@ export default function AdminSidebar() {
         <button
           type="button"
           onClick={handleSignOut}
-          className="w-full inline-flex items-center justify-center space-x-2 px-3 py-2 bg-white/10 hover:bg-rose-600 text-neutral-100 hover:text-white rounded-xl text-xs font-bold transition-all border border-white/10 cursor-pointer"
+          className="w-full inline-flex items-center justify-center space-x-2 px-3 py-2 bg-white hover:bg-rose-50 text-neutral-700 hover:text-rose-600 rounded-xl text-xs font-bold transition-all border border-cyan-100 hover:border-rose-200 cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>Sign Out</span>
@@ -178,7 +178,7 @@ export default function AdminSidebar() {
       <button
         type="button"
         onClick={() => setMobileOpen(true)}
-        className="md:hidden fixed bottom-5 right-5 z-40 p-3.5 rounded-full bg-neutral-950 text-white shadow-lg border border-white/15 hover:bg-neutral-800"
+        className="md:hidden fixed bottom-5 right-5 z-40 p-3.5 rounded-full bg-[#00AEDB] text-white shadow-lg border border-cyan-300 hover:bg-[#0093B8]"
         aria-label="Open admin navigation"
       >
         <Menu className="w-5 h-5" />
@@ -188,17 +188,17 @@ export default function AdminSidebar() {
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-black/50"
+            className="fixed inset-0 bg-black/40"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative w-64 max-w-[80vw] bg-neutral-950 text-white flex flex-col h-full shadow-xl z-10">
+          <aside className="relative w-64 max-w-[80vw] bg-[#ECFAFE] text-neutral-900 border-r border-cyan-100 flex flex-col h-full shadow-xl z-10">
             {sidebarContent}
           </aside>
         </div>
       )}
 
       {/* Desktop Fixed Sidebar */}
-      <aside className="w-64 bg-neutral-950 text-white border-r border-neutral-900 hidden md:flex flex-col shadow-sm z-30 fixed inset-y-0 left-0 shrink-0">
+      <aside className="w-64 bg-[#ECFAFE] text-neutral-900 border-r border-cyan-100 hidden md:flex flex-col shadow-2xs z-30 fixed inset-y-0 left-0 shrink-0">
         {sidebarContent}
       </aside>
     </>

@@ -574,7 +574,7 @@ export default function LandingPage() {
       </section>
 
       {/* 6. "Trusted by our students" Testimonial Pager */}
-      <section className="py-16 px-6 bg-white">
+      <section className="py-16 px-6 bg-[#F8FAFC] border-t border-slate-200">
         <div className="max-w-2xl mx-auto text-center space-y-6">
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
             Trusted by our <span className="text-[#4F46E5]">students</span>
@@ -583,7 +583,7 @@ export default function LandingPage() {
           <div
             onMouseEnter={() => setStoryPaused(true)}
             onMouseLeave={() => setStoryPaused(false)}
-            className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-7 text-left space-y-5 transition-all duration-500"
+            className="bg-white border border-slate-200 shadow-xs rounded-2xl p-7 text-left space-y-5 transition-all duration-500"
           >
             <div key={storyIdx} className="flex items-start gap-3 animate-in fade-in duration-500">
               <Quote className="w-6 h-6 text-[#4F46E5] shrink-0 mt-0.5" />
@@ -614,7 +614,7 @@ export default function LandingPage() {
                     setStoryIdx((i) => (i - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)
                   }
                   aria-label="Previous testimonial"
-                  className="p-1.5 rounded-lg hover:bg-white text-slate-500 hover:text-[#4F46E5] cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-50 text-slate-500 hover:text-[#4F46E5] cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                 </button>
@@ -626,7 +626,7 @@ export default function LandingPage() {
                   type="button"
                   onClick={() => setStoryIdx((i) => (i + 1) % TESTIMONIALS.length)}
                   aria-label="Next testimonial"
-                  className="p-1.5 rounded-lg hover:bg-white text-slate-500 hover:text-[#4F46E5] cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-50 text-slate-500 hover:text-[#4F46E5] cursor-pointer"
                 >
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
@@ -636,53 +636,51 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 7. Deep Slate Navy Editorial Footer */}
-      <footer className="mt-auto bg-[#0F172A] text-slate-300 border-t border-slate-800 py-14 px-6">
+      {/* 7. Clean White Editorial Footer */}
+      <footer className="mt-auto bg-white text-slate-600 border-t border-slate-200 py-14 px-6">
         <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 text-xs">
           <div className="space-y-3">
-            <div className="inline-block bg-white px-2.5 py-1 rounded-lg shadow-xs">
-              <BrandLogo size="md" variant="dark" />
-            </div>
-            <p className="text-slate-400 leading-relaxed">
+            <BrandLogo size="md" variant="dark" />
+            <p className="text-slate-600 leading-relaxed">
               Online proctored examination platform by HRX Tech Solutions for secure hiring, assessments, and ranked reporting.
             </p>
           </div>
 
-          <div className="space-y-2">
-            <p className="font-extrabold text-white">HRXam</p>
-            <ul className="space-y-1.5 text-slate-400">
+          <div className="space-y-2.5">
+            <p className="font-extrabold text-[#0F172A]">HRXam</p>
+            <ul className="space-y-2 text-slate-600">
               <li>
-                <Link href="#how-it-works" className="hover:text-indigo-400 transition-colors">
+                <Link href="#how-it-works" className="hover:text-[#4F46E5] transition-colors">
                   How it works
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="hover:text-indigo-400 transition-colors">
+                <Link href="/login" className="hover:text-[#4F46E5] transition-colors">
                   Portal Login
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div className="space-y-2">
-            <p className="font-extrabold text-white">Support</p>
-            <ul className="space-y-1.5 text-slate-400">
+          <div className="space-y-2.5">
+            <p className="font-extrabold text-[#0F172A]">Support</p>
+            <ul className="space-y-2 text-slate-600">
               <li>
-                <Link href="#support" className="hover:text-indigo-400 transition-colors">
+                <Link href="#support" className="hover:text-[#4F46E5] transition-colors">
                   Help Center
                 </Link>
               </li>
               <li>
-                <Link href="#support" className="hover:text-indigo-400 transition-colors">
+                <Link href="#support" className="hover:text-[#4F46E5] transition-colors">
                   Camera &amp; Mic Guide
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div className="space-y-2">
-            <p className="font-extrabold text-white">Organization</p>
-            <p className="text-slate-400">HRX Tech Solutions</p>
+          <div className="space-y-2.5">
+            <p className="font-extrabold text-[#0F172A]">Organization</p>
+            <p className="text-slate-600 font-medium">HRX Tech Solutions</p>
             <p className="text-slate-500">
               &copy; {new Date().getFullYear()} HRX Tech Solutions.
             </p>

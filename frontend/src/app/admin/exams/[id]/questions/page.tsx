@@ -60,7 +60,7 @@ export default function ExamQuestionsPage() {
   const [options, setOptions] = useState<QuestionOption[]>(DEFAULT_OPTIONS);
   const [correctAnswer, setCorrectAnswer] = useState('A');
   const [explanation, setExplanation] = useState('');
-  const [codingLanguage, setCodingLanguage] = useState<'javascript' | 'python'>('javascript');
+  const [codingLanguage, setCodingLanguage] = useState<'javascript' | 'typescript' | 'python' | 'java' | 'c' | 'cpp'>('javascript');
   const [codingFunctionName, setCodingFunctionName] = useState('');
   const [codingRequiredLogic, setCodingRequiredLogic] = useState('');
   const [codingStarterCode, setCodingStarterCode] = useState('// Read input from stdin and print output\n');
@@ -494,18 +494,26 @@ export default function ExamQuestionsPage() {
                         <select
                           value={codingLanguage}
                           onChange={(e) => {
-                            const lang = e.target.value as 'javascript' | 'python';
+                            const lang = e.target.value as 'javascript' | 'typescript' | 'python' | 'java' | 'c' | 'cpp';
                             setCodingLanguage(lang);
-                            setCodingStarterCode(
-                              lang === 'python'
-                                ? '# Read input from stdin and print output\nimport sys\ndata = sys.stdin.read().strip()\n'
-                                : '// Read input from stdin and print output\nconst fs = require("fs");\nconst input = fs.readFileSync(0, "utf8").trim();\n'
-                            );
+                            const templates: Record<string, string> = {
+                              javascript: '// Read input from stdin and print output\nconst fs = require("fs");\nconst input = fs.readFileSync(0, "utf8").trim();\n',
+                              typescript: '// Read input from stdin and print output\nconst fs = require("fs");\nconst input: string = fs.readFileSync(0, "utf8").trim();\n',
+                              python: '# Read input from stdin and print output\nimport sys\ndata = sys.stdin.read().strip()\n',
+                              java: 'import java.util.*;\n\npublic class Main {\n  public static void main(String[] args) {\n    Scanner sc = new Scanner(System.in);\n    // Write your solution here\n  }\n}\n',
+                              c: '#include <stdio.h>\n\nint main() {\n  // Write your solution here\n  return 0;\n}\n',
+                              cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n  // Write your solution here\n  return 0;\n}\n',
+                            };
+                            setCodingStarterCode(templates[lang] || '');
                           }}
                           className="w-full px-3 py-1.5 text-xs border border-neutral-200 rounded-lg bg-white text-neutral-900"
                         >
                           <option value="javascript">JavaScript (Node.js)</option>
+                          <option value="typescript">TypeScript</option>
                           <option value="python">Python 3</option>
+                          <option value="java">Java (JDK 17)</option>
+                          <option value="c">C (GCC)</option>
+                          <option value="cpp">C++ (G++)</option>
                         </select>
                       </div>
                       <div className="grid grid-cols-2 gap-2">

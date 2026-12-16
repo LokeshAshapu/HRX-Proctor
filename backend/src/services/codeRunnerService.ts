@@ -1,4 +1,9 @@
-import { spawn } from 'child_process';
+import { spawn, execFile } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+export type SupportedLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'c' | 'cpp';
 
 export interface CodingTestCase {
   input: string;
@@ -33,13 +38,24 @@ export interface CodingRunOptions {
 }
 
 const MAX_OUTPUT_BYTES = 64 * 1024;
-const EXECUTION_TIMEOUT_MS = 3000;
+const EXECUTION_TIMEOUT_MS = 4000;
+const COMPILE_TIMEOUT_MS = 10000;
 
 function normalizeOut(val: string): string {
   return String(val || '').replace(/\r\n/g, '\n').trim();
 }
 
-function stripComments(language: 'javascript' | 'python', code: string): string {
+export function normalizeLanguage(language: string): SupportedLanguage {
+  const l = String(language || '').toLowerCase().trim();
+  if (l === 'py' || l.includes('python')) return 'python';
+  if (l === 'ts' || l.includes('typescript')) return 'typescript';
+  if (l === 'java') return 'java';
+  if (l === 'c++' || l === 'cpp') return 'cpp';
+  if (l === 'c') return 'c';
+  return 'javascript';
+}
+
+function stripComments(language: SupportedLanguage, code: string): string {
   if (language === 'python') {
     return code.replace(/#.*$/gm, '');
   }
@@ -47,7 +63,7 @@ function stripComments(language: 'javascript' | 'python', code: string): string 
 }
 
 export function checkRequiredLogic(
-  language: 'javascript' | 'python',
+  language: SupportedLanguage,
   code: string,
   requiredLogic?: string
 ): LogicCheckResult {
@@ -67,34 +83,44 @@ export function checkRequiredLogic(
       matched =
         language === 'python'
           ? /\b(for|while)\b/.test(clean)
-          : /\b(for|while|do)\b|\.(forEach|map|reduce|filter)\s*\(/.test(clean);
+          : language === 'javascript' || language === 'typescript'
+            ? /\b(for|while|do)\b|\.(forEach|map|reduce|filter)\s*\(/.test(clean)
+            : /\b(for|while|do)\b/.test(clean);
     } else if (rule === 'condition' || rule === 'conditional' || rule === 'if') {
       matched =
         language === 'python'
           ? /\b(if|elif)\b/.test(clean)
           : /\b(if|switch)\b|\?[^:]+:/.test(clean);
     } else if (rule === 'function' || rule === 'fn') {
-      matched =
-        language === 'python'
-          ? /\bdef\s+[a-zA-Z_]\w*\s*\(/.test(clean)
-          : /\bfunction\b|=>/.test(clean);
+      if (language === 'python') {
+        matched = /\bdef\s+[a-zA-Z_]\w*\s*\(/.test(clean);
+      } else if (language === 'javascript' || language === 'typescript') {
+        matched = /\bfunction\b|=>/.test(clean);
+      } else {
+        matched = /\b[a-zA-Z_][\w<>\[\]\*&\s]+\s+[a-zA-Z_]\w*\s*\([^)]*\)\s*\{/.test(clean);
+      }
     } else if (rule === 'recursion' || rule === 'recursive') {
       const names: string[] = [];
       if (language === 'python') {
-        const m = clean.matchAll(/\bdef\s+([a-zA-Z_]\w*)\s*\(/g);
-        for (const item of m) names.push(item[1]);
+        for (const item of clean.matchAll(/\bdef\s+([a-zA-Z_]\w*)\s*\(/g)) names.push(item[1]);
+      } else if (language === 'javascript' || language === 'typescript') {
+        for (const item of clean.matchAll(/\bfunction\s+([a-zA-Z_$][\w$]*)\s*\(/g)) names.push(item[1]);
+        for (const item of clean.matchAll(/\b(?:const|let|var)\s+([a-zA-Z_$][\w$]*)\s*=\s*(?:\([^)]*\)|[a-zA-Z_$][\w$]*)\s*=>/g)) {
+          names.push(item[1]);
+        }
       } else {
-        const m1 = clean.matchAll(/\bfunction\s+([a-zA-Z_$][\w$]*)\s*\(/g);
-        for (const item of m1) names.push(item[1]);
-        const m2 = clean.matchAll(/\b(?:const|let|var)\s+([a-zA-Z_$][\w$]*)\s*=\s*(?:\([^)]*\)|[a-zA-Z_$][\w$]*)\s*=>/g);
-        for (const item of m2) names.push(item[1]);
+        for (const item of clean.matchAll(/\b([a-zA-Z_]\w*)\s*\([^;{}]*\)\s*\{/g)) {
+          if (!['if', 'for', 'while', 'switch', 'catch', 'main'].includes(item[1])) {
+            names.push(item[1]);
+          }
+        }
       }
       matched = names.some((fn) => {
         const calls = clean.match(new RegExp(`\\b${fn}\\s*\\(`, 'g'));
         return Boolean(calls && calls.length >= 2);
       });
     } else if (rule === 'array' || rule === 'list') {
-      matched = /\[|\bArray\.|\blist\s*\(/.test(clean);
+      matched = /\[|\b(?:Array|ArrayList|List|vector|std::vector)\b|\blist\s*\(/.test(clean);
     } else {
       matched = clean.toLowerCase().includes(rule);
     }
@@ -105,7 +131,7 @@ export function checkRequiredLogic(
 }
 
 function wrapFunctionHarness(
-  language: 'javascript' | 'python',
+  language: SupportedLanguage,
   code: string,
   functionName?: string
 ): string {
@@ -146,14 +172,15 @@ elif _hrx_res is not None:
 `;
   }
 
-  return `${code}
+  if (language === 'javascript' || language === 'typescript') {
+    return `${code}
 
 // --- HRXam Function Harness ---
 (function () {
   const _fs = require('fs');
   const _raw = _fs.readFileSync(0, 'utf8').trim();
-  const _parse = (s) => { try { return JSON.parse(s); } catch { return s; } };
-  let _res;
+  const _parse = (s: string) => { try { return JSON.parse(s); } catch { return s; } };
+  let _res: any;
   if (_raw === '') {
     _res = ${fn}();
   } else {
@@ -169,25 +196,28 @@ elif _hrx_res is not None:
     console.log(typeof _res === 'object' ? JSON.stringify(_res) : String(_res));
   }
 })();
-`;
+`.replace(language === 'javascript' ? ': string' : '__noop__', '')
+     .replace(language === 'javascript' ? ': any' : '__noop__', '');
+  }
+
+  return code;
 }
 
-export function runSingleTestCase(
-  language: 'javascript' | 'python',
-  code: string,
+function runCommandWithStdin(
+  cmd: string,
+  args: string[],
   testCase: CodingTestCase,
-  index: number
+  index: number,
+  cwd?: string
 ): Promise<TestCaseResult> {
   return new Promise((resolve) => {
     const start = Date.now();
-    const cmd = language === 'python' ? 'python' : 'node';
-    const args = language === 'python' ? ['-c', code] : ['-e', code];
-
     let stdout = '';
     let stderr = '';
     let settled = false;
 
     const child = spawn(cmd, args, {
+      cwd,
       shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: { PATH: process.env.PATH || '' },
@@ -205,21 +235,16 @@ export function runSingleTestCase(
         expectedOutput: normalizeOut(testCase.expectedOutput),
         actualOutput: normalizeOut(stdout),
         passed: false,
-        error: 'Time Limit Exceeded (3s)',
+        error: `Time Limit Exceeded (${EXECUTION_TIMEOUT_MS / 1000}s)`,
         timeMs: Date.now() - start,
       });
     }, EXECUTION_TIMEOUT_MS);
 
     child.stdout.on('data', (chunk: Buffer) => {
-      if (stdout.length < MAX_OUTPUT_BYTES) {
-        stdout += chunk.toString('utf8');
-      }
+      if (stdout.length < MAX_OUTPUT_BYTES) stdout += chunk.toString('utf8');
     });
-
     child.stderr.on('data', (chunk: Buffer) => {
-      if (stderr.length < MAX_OUTPUT_BYTES) {
-        stderr += chunk.toString('utf8');
-      }
+      if (stderr.length < MAX_OUTPUT_BYTES) stderr += chunk.toString('utf8');
     });
 
     child.on('error', (err) => {
@@ -245,7 +270,6 @@ export function runSingleTestCase(
       const expected = normalizeOut(testCase.expectedOutput);
       const errText = normalizeOut(stderr);
       const passed = exitCode === 0 && actual === expected;
-
       resolve({
         index,
         input: testCase.input,
@@ -258,12 +282,34 @@ export function runSingleTestCase(
     });
 
     try {
-      if (testCase.input) {
-        child.stdin.write(testCase.input);
-      }
+      if (testCase.input) child.stdin.write(testCase.input);
       child.stdin.end();
     } catch {}
   });
+}
+
+function execAsync(cmd: string, args: string[], cwd?: string): Promise<{ ok: boolean; stderr: string }> {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { cwd, timeout: COMPILE_TIMEOUT_MS }, (err, _stdout, stderr) => {
+      if (err) {
+        resolve({ ok: false, stderr: normalizeOut(String(stderr || err.message || 'Compilation failed')) });
+      } else {
+        resolve({ ok: true, stderr: '' });
+      }
+    });
+  });
+}
+
+function buildCompileErrorResults(testCases: CodingTestCase[], compileErr: string): TestCaseResult[] {
+  return testCases.map((tc, i) => ({
+    index: i + 1,
+    input: tc.input,
+    expectedOutput: normalizeOut(tc.expectedOutput),
+    actualOutput: '',
+    passed: false,
+    error: `Compilation Error: ${compileErr}`,
+    timeMs: 0,
+  }));
 }
 
 export async function runCodingTestCases(
@@ -272,8 +318,7 @@ export async function runCodingTestCases(
   testCases: CodingTestCase[],
   options: CodingRunOptions = {}
 ): Promise<CodeRunSummary> {
-  const normLang: 'javascript' | 'python' =
-    String(language || '').toLowerCase().includes('py') ? 'python' : 'javascript';
+  const normLang = normalizeLanguage(language);
 
   if (!code || !code.trim()) {
     return {
@@ -294,11 +339,65 @@ export async function runCodingTestCases(
 
   const logicCheck = checkRequiredLogic(normLang, code, options.requiredLogic);
   const executableCode = wrapFunctionHarness(normLang, code, options.functionName);
-
   const results: TestCaseResult[] = [];
-  for (let i = 0; i < testCases.length; i++) {
-    const res = await runSingleTestCase(normLang, executableCode, testCases[i], i + 1);
-    results.push(res);
+
+  if (normLang === 'javascript' || normLang === 'typescript' || normLang === 'python') {
+    const cmd = normLang === 'python' ? 'python' : 'node';
+    const flag = normLang === 'python' ? '-c' : '-e';
+    for (let i = 0; i < testCases.length; i++) {
+      results.push(await runCommandWithStdin(cmd, [flag, executableCode], testCases[i], i + 1));
+    }
+  } else if (normLang === 'java') {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hrx-java-'));
+    try {
+      const javaFile = path.join(tempDir, 'Main.java');
+      fs.writeFileSync(javaFile, executableCode, 'utf8');
+      const compiled = await execAsync('javac', ['Main.java'], tempDir);
+      if (!compiled.ok) {
+        return {
+          passed: 0,
+          total: testCases.length,
+          logicCheck,
+          results: buildCompileErrorResults(testCases, compiled.stderr),
+        };
+      }
+      for (let i = 0; i < testCases.length; i++) {
+        results.push(await runCommandWithStdin('java', ['-cp', tempDir, 'Main'], testCases[i], i + 1, tempDir));
+      }
+    } finally {
+      try {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      } catch {}
+    }
+  } else if (normLang === 'c' || normLang === 'cpp') {
+    const isCpp = normLang === 'cpp';
+    const compiler = isCpp ? 'g++' : 'gcc';
+    const ext = isCpp ? 'cpp' : 'c';
+    const jobId = `hrx_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const b64 = Buffer.from(executableCode, 'utf8').toString('base64');
+    const wslSrc = `/tmp/${jobId}.${ext}`;
+    const wslBin = `/tmp/${jobId}.out`;
+
+    try {
+      const compiled = await execAsync('wsl', [
+        'bash',
+        '-lc',
+        `echo '${b64}' | base64 -d > ${wslSrc} && ${compiler} -O2 ${wslSrc} -o ${wslBin} -lm`,
+      ]);
+      if (!compiled.ok) {
+        return {
+          passed: 0,
+          total: testCases.length,
+          logicCheck,
+          results: buildCompileErrorResults(testCases, compiled.stderr),
+        };
+      }
+      for (let i = 0; i < testCases.length; i++) {
+        results.push(await runCommandWithStdin('wsl', ['bash', '-lc', wslBin], testCases[i], i + 1));
+      }
+    } finally {
+      execFile('wsl', ['bash', '-lc', `rm -f ${wslSrc} ${wslBin}`], () => {});
+    }
   }
 
   const passed = results.filter((r) => r.passed).length;

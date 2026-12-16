@@ -966,11 +966,16 @@ export default function ExamAttemptPage() {
                 </div>
               ) : currentQ.type === 'CODING' ? (
                 (() => {
+                  const defaultLang = ['javascript', 'typescript', 'python', 'java', 'c', 'cpp'].includes(
+                    String(currentQ.topic || '').toLowerCase()
+                  )
+                    ? String(currentQ.topic).toLowerCase()
+                    : 'javascript';
                   const ansObj =
                     typeof answers[currentQId] === 'object' && answers[currentQId] !== null
                       ? answers[currentQId]
                       : {
-                          language: currentQ.topic === 'python' ? 'python' : 'javascript',
+                          language: defaultLang,
                           code:
                             typeof answers[currentQId] === 'string' && answers[currentQId]
                               ? answers[currentQId]
@@ -996,7 +1001,11 @@ export default function ExamAttemptPage() {
                             className="px-2.5 py-1 text-xs font-semibold border border-neutral-200 rounded-lg bg-white text-neutral-900"
                           >
                             <option value="javascript">JavaScript (Node.js)</option>
+                            <option value="typescript">TypeScript</option>
                             <option value="python">Python 3</option>
+                            <option value="java">Java (JDK 17)</option>
+                            <option value="c">C (GCC)</option>
+                            <option value="cpp">C++ (G++)</option>
                           </select>
                         </div>
                         <button

@@ -659,6 +659,38 @@ export default function ResultsVerificationPage() {
                                 );
                               })}
                             </div>
+                          ) : q.type === 'CODING' ? (
+                            <div className="mt-2.5 p-3 bg-white rounded-lg border border-neutral-200 text-xs space-y-2.5">
+                              <div>
+                                <span className="font-bold text-neutral-500">
+                                  Candidate Code (
+                                  {typeof q.candidateSelectedAnswer === 'object' && q.candidateSelectedAnswer !== null
+                                    ? q.candidateSelectedAnswer.language || 'code'
+                                    : 'code'}
+                                  ):
+                                </span>
+                                {q.candidateSelectedAnswer &&
+                                (typeof q.candidateSelectedAnswer === 'object'
+                                  ? q.candidateSelectedAnswer.code
+                                  : q.candidateSelectedAnswer) ? (
+                                  <pre className="mt-1.5 p-2.5 rounded-lg bg-neutral-950 text-emerald-300 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap">
+                                    {typeof q.candidateSelectedAnswer === 'object'
+                                      ? q.candidateSelectedAnswer.code
+                                      : String(q.candidateSelectedAnswer)}
+                                  </pre>
+                                ) : (
+                                  <span className="ml-1 text-rose-700 font-bold">Not answered</span>
+                                )}
+                              </div>
+                              {typeof q.correctAnswer === 'object' && q.correctAnswer !== null && (
+                                <div className="text-emerald-800 font-semibold">
+                                  Expected: {q.correctAnswer.language || 'javascript'} •{' '}
+                                  {Array.isArray(q.correctAnswer.testCases) ? q.correctAnswer.testCases.length : 0}{' '}
+                                  test case(s)
+                                  {q.correctAnswer.requiredLogic ? ` • Logic: ${q.correctAnswer.requiredLogic}` : ''}
+                                </div>
+                              )}
+                            </div>
                           ) : (
                             /* Non-MCQ or Direct Answer display */
                             <div className="mt-2.5 p-3 bg-white rounded-lg border border-neutral-200 text-xs space-y-1.5">
@@ -666,14 +698,16 @@ export default function ResultsVerificationPage() {
                                 <span className="font-bold text-neutral-500">Candidate Answer: </span>
                                 <span className={isCorrect ? 'text-emerald-700 font-bold' : 'text-rose-700 font-bold'}>
                                   {q.candidateSelectedAnswer !== null && q.candidateSelectedAnswer !== undefined
-                                    ? JSON.stringify(q.candidateSelectedAnswer)
+                                    ? String(q.candidateSelectedAnswer)
                                     : 'None'}
                                 </span>
                               </div>
                               <div>
                                 <span className="font-bold text-neutral-500">Correct Answer: </span>
                                 <span className="text-emerald-700 font-bold">
-                                  {JSON.stringify(q.correctAnswer)}
+                                  {Array.isArray(q.correctAnswer)
+                                    ? q.correctAnswer.join(', ')
+                                    : String(q.correctAnswer ?? '')}
                                 </span>
                               </div>
                             </div>

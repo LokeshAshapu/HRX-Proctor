@@ -13,6 +13,8 @@ import {
   AlertCircle,
   Users,
   Sparkles,
+  Pencil,
+  X,
 } from 'lucide-react';
 import CodeSandboxEditor, { CODING_TEMPLATES, CodingLanguage } from '@/components/CodeSandboxEditor';
 import api from '@/lib/api';
@@ -68,6 +70,7 @@ export default function ExamQuestionsPage() {
   const [codingTestCases, setCodingTestCases] = useState<Array<{ input: string; expectedOutput: string }>>([
     { input: '', expectedOutput: '' },
   ]);
+  const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Bulk import state
@@ -101,6 +104,76 @@ export default function ExamQuestionsPage() {
 
   const handleOptionChange = (idx: number, val: string) => {
     setOptions((prev) => prev.map((opt, i) => (i === idx ? { ...opt, text: val } : opt)));
+  };
+
+  const resetQuestionForm = () => {
+    setEditingQuestionId(null);
+    setText('');
+    setCategory('General');
+    setMarks(1);
+    setNegativeMarks(0);
+    setOptions(DEFAULT_OPTIONS.map((o) => ({ ...o, text: '' })));
+    setCorrectAnswer(type === 'TRUE_FALSE' ? 'TRUE' : 'A');
+    setExplanation('');
+    setCodingFunctionName('');
+    setCodingRequiredLogic('');
+    setCodingTestCases([{ input: '', expectedOutput: '' }]);
+  };
+
+  const handleStartEdit = (q: any) => {
+    const qId = String(q._id || q.id || '');
+    if (!qId) return;
+    setError(null);
+    setSuccessMsg(null);
+    setEditingQuestionId(qId);
+    const qType = String(q.type || 'SINGLE_CHOICE');
+    setType(qType);
+    setText(String(q.text || ''));
+    setCategory(String(q.category || 'General'));
+    setMarks(Number(q.marks) || 1);
+    setNegativeMarks(Number(q.negativeMarks) || 0);
+
+    const existingOpts: QuestionOption[] = Array.isArray(q.options) ? q.options : [];
+    const paddedOpts = DEFAULT_OPTIONS.map((def, idx) => {
+      const found = existingOpts.find((o) => String(o.id) === def.id) || existingOpts[idx];
+      return { id: def.id, text: found?.text ? String(found.text) : '' };
+    });
+    setOptions(paddedOpts);
+
+    if (qType === 'CODING') {
+      const cfg = typeof q.correctAnswer === 'object' && q.correctAnswer !== null ? q.correctAnswer : {};
+      const lang = (['javascript', 'typescript', 'python', 'java', 'c', 'cpp'].includes(
+        String(cfg.language || q.topic || '').toLowerCase()
+      )
+        ? String(cfg.language || q.topic).toLowerCase()
+        : 'javascript') as CodingLanguage;
+      setCodingLanguage(lang);
+      setCodingFunctionName(String(cfg.functionName || ''));
+      setCodingRequiredLogic(String(cfg.requiredLogic || ''));
+      setCodingStarterCode(String(cfg.starterCode || q.explanation || CODING_TEMPLATES[lang] || ''));
+      const tcs = Array.isArray(cfg.testCases) && cfg.testCases.length > 0
+        ? cfg.testCases.map((tc: any) => ({
+            input: String(tc?.input || ''),
+            expectedOutput: String(tc?.expectedOutput || ''),
+          }))
+        : [{ input: '', expectedOutput: '' }];
+      setCodingTestCases(tcs);
+      setCorrectAnswer('');
+    } else if (qType === 'MULTIPLE_CHOICE') {
+      setCorrectAnswer(
+        Array.isArray(q.correctAnswer)
+          ? q.correctAnswer.map((v: any) => String(v).trim().toUpperCase()).join(',')
+          : String(q.correctAnswer || '')
+      );
+      setExplanation(String(q.explanation || ''));
+    } else {
+      setCorrectAnswer(String(q.correctAnswer ?? ''));
+      setExplanation(String(q.explanation || ''));
+    }
+
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleAddQuestion = async (e: React.FormEvent) => {
@@ -177,18 +250,22 @@ export default function ExamQuestionsPage() {
               : correctAnswer.trim(),
         explanation: type === 'CODING' ? codingStarterCode : explanation.trim() || undefined,
       };
-      const res = await api.post(`/admin/exams/${examId}/questions`, payload);
-      setQuestions((prev) => [...prev, res.data.question]);
-      setText('');
-      setOptions(DEFAULT_OPTIONS.map((o) => ({ ...o, text: '' })));
-      setCorrectAnswer(type === 'TRUE_FALSE' ? 'TRUE' : 'A');
-      setExplanation('');
-      setCodingFunctionName('');
-      setCodingRequiredLogic('');
-      setCodingTestCases([{ input: '', expectedOutput: '' }]);
-      setSuccessMsg('Question added successfully.');
+      if (editingQuestionId) {
+        const res = await api.patch(`/admin/questions/${editingQuestionId}`, payload);
+        const updatedQ = res.data.question;
+        setQuestions((prev) =>
+          prev.map((item) => ((item._id || item.id) === editingQuestionId ? updatedQ : item))
+        );
+        resetQuestionForm();
+        setSuccessMsg('Question updated successfully.');
+      } else {
+        const res = await api.post(`/admin/exams/${examId}/questions`, payload);
+        setQuestions((prev) => [...prev, res.data.question]);
+        resetQuestionForm();
+        setSuccessMsg('Question added successfully.');
+      }
     } catch (err: any) {
-      setError(err?.response?.data?.message || 'Failed to add question.');
+      setError(err?.response?.data?.message || (editingQuestionId ? 'Failed to update question.' : 'Failed to add question.'));
     } finally {
       setSubmitting(false);
     }
@@ -327,9 +404,28 @@ export default function ExamQuestionsPage() {
             >
               <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
                 <h2 className="text-base font-bold text-neutral-950 flex items-center gap-2">
-                  <Plus className="w-4 h-4 text-[#0072B1]" />
-                  Add Question
+                  {editingQuestionId ? (
+                    <>
+                      <Pencil className="w-4 h-4 text-[#0072B1]" />
+                      Edit Question
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-4 h-4 text-[#0072B1]" />
+                      Add Question
+                    </>
+                  )}
                 </h2>
+                {editingQuestionId && (
+                  <button
+                    type="button"
+                    onClick={resetQuestionForm}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-neutral-900 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Cancel
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -624,7 +720,13 @@ export default function ExamQuestionsPage() {
                 disabled={submitting}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#0072B1] hover:bg-[#005A8D] text-white text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
               >
-                {submitting ? 'Adding Question...' : 'Add Question to Exam'}
+                {submitting
+                  ? editingQuestionId
+                    ? 'Saving Changes...'
+                    : 'Adding Question...'
+                  : editingQuestionId
+                    ? 'Save Question Changes'
+                    : 'Add Question to Exam'}
               </button>
             </form>
 
@@ -693,7 +795,11 @@ export default function ExamQuestionsPage() {
                     return (
                       <div
                         key={qId}
-                        className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/50 space-y-2.5"
+                        className={`p-4 rounded-xl border space-y-2.5 transition-colors ${
+                          editingQuestionId === qId
+                            ? 'border-[#0072B1] ring-1 ring-[#0072B1] bg-[#EEF6FB]/40'
+                            : 'border-neutral-200 bg-neutral-50/50'
+                        }`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="space-y-1">
@@ -711,14 +817,24 @@ export default function ExamQuestionsPage() {
                             </div>
                             <p className="text-sm font-semibold text-neutral-950">{q.text}</p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteQuestion(qId)}
-                            className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                            title="Delete question"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEdit(q)}
+                              className="p-1.5 rounded-lg text-neutral-400 hover:text-[#0072B1] hover:bg-[#EEF6FB] transition-colors cursor-pointer"
+                              title="Edit question"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteQuestion(qId)}
+                              className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Delete question"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
 
                         {Array.isArray(q.options) && q.options.length > 0 && (

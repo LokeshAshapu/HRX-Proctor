@@ -165,6 +165,9 @@ export default function CandidateExamRecordsPage() {
   const [candidateQueueSearchQuery, setCandidateQueueSearchQuery] = useState('');
   const [rewritingCandidateId, setRewritingCandidateId] = useState<string | null>(null);
   const [loadingProofId, setLoadingProofId] = useState<string | null>(null);
+  const [proctorWarningInput, setProctorWarningInput] = useState('');
+  const [warningSentMsg, setWarningSentMsg] = useState<string | null>(null);
+  const socketRef = React.useRef<any>(null);
   const isFetchingRef = React.useRef(false);
 
   const filteredCandidateQueueViolations = useMemo(() => {
@@ -468,6 +471,7 @@ export default function CandidateExamRecordsPage() {
       timeout: 10000,
       transports: ['polling', 'websocket']
     });
+    socketRef.current = initSocket;
 
     initSocket.on('connect_error', (err) => {
       console.warn('[Socket.IO] Admin monitoring connection warning:', err?.message || err);
@@ -1746,6 +1750,43 @@ export default function CandidateExamRecordsPage() {
                   </Link>
                 </div>
               )}
+
+              {/* Live Proctor Warning Message */}
+              <div className="bg-amber-50/70 rounded-2xl p-4 border border-amber-200 shadow-2xs space-y-2.5">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-amber-950 flex items-center">
+                  <AlertTriangle className="w-3.5 h-3.5 mr-1.5 text-amber-600 shrink-0" />
+                  Send Live Proctor Warning
+                </span>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={proctorWarningInput}
+                    onChange={(e) => setProctorWarningInput(e.target.value)}
+                    placeholder="e.g. Please face the camera directly..."
+                    className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-amber-200 rounded-xl text-neutral-900 focus:outline-none focus:border-[#0072B1]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const msg = proctorWarningInput.trim();
+                      if (!msg || !selectedCandidate) return;
+                      socketRef.current?.emit('proctor:warn_candidate', {
+                        candidateId: selectedCandidate.id,
+                        message: msg,
+                      });
+                      setProctorWarningInput('');
+                      setWarningSentMsg('Warning sent to candidate screen.');
+                      setTimeout(() => setWarningSentMsg(null), 3500);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-[#0072B1] hover:bg-[#005A8D] text-white text-xs font-bold transition cursor-pointer shrink-0"
+                  >
+                    Send
+                  </button>
+                </div>
+                {warningSentMsg && (
+                  <p className="text-[11px] font-semibold text-emerald-700">{warningSentMsg}</p>
+                )}
+              </div>
 
               {/* Authorize Re-write Action for Completed / Submitted Sessions */}
               {isCompletedStatus(selectedCandidate.status) && selectedCandidate.examId && (

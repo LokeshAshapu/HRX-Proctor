@@ -130,11 +130,42 @@ export const getAttempt = async (req: AuthRequest, res: Response, next: NextFunc
 
     if (!exam) return res.status(404).json({ success: false, message: 'Exam not found' });
 
+    // Deterministic per-attempt shuffle (consistent across page refreshes, unique per attempt)
+    const seededShuffle = <T,>(arr: T[], seedStr: string): T[] => {
+      const copy = [...arr];
+      let h = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) {
+        h ^= seedStr.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      for (let i = copy.length - 1; i > 0; i--) {
+        h += 0x6d2b79f5;
+        let t = Math.imul(h ^ (h >>> 15), 1 | h);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        const rnd = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        const j = Math.floor(rnd * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+
+    const shuffledQuestions = seededShuffle(questions, attemptId).map((q: any) => {
+      const qType = String(q.type || '').toUpperCase();
+      if (
+        (qType === 'SINGLE_CHOICE' || qType === 'MULTIPLE_CHOICE') &&
+        Array.isArray(q.options) &&
+        q.options.length > 1
+      ) {
+        return { ...q, options: seededShuffle(q.options, `${attemptId}:${q.id}`) };
+      }
+      return q;
+    });
+
     res.status(200).json({
       success: true,
       attempt: withMongoId(attempt),
       exam: withMongoId(exam),
-      questions: withMongoId(questions),
+      questions: withMongoId(shuffledQuestions),
       answers: withMongoId(answers)
     });
   } catch (err) {

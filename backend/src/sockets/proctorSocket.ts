@@ -132,6 +132,19 @@ export const setupSockets = (io: Server) => {
       io.to('proctors').emit('candidate:screen_status', { candidateId: userId, status });
     });
 
+    // Live Proctor-to-Candidate warning message
+    socket.on('proctor:warn_candidate', (data: { candidateId?: string; message?: string }) => {
+      if (userRole !== Role.PROCTOR && userRole !== Role.ADMIN) return;
+      const targetId = String(data?.candidateId || '').trim();
+      const msg = String(data?.message || '').trim();
+      if (!targetId || !msg) return;
+      io.to(`candidate_${targetId}`).emit('proctor:warning', {
+        message: msg,
+        from: 'Live Proctor',
+        timestamp: new Date().toISOString(),
+      });
+    });
+
     // Receiving violation from candidate AI client
     socket.on('violation:created', async (data) => {
       if (userRole !== Role.CANDIDATE) return;

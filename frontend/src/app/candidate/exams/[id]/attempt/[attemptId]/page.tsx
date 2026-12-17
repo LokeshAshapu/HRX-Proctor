@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import CodeSandboxEditor, { CODING_TEMPLATES, CodingLanguage } from '@/components/CodeSandboxEditor';
+import io from 'socket.io-client';
+import { getSocketURL } from '@/lib/socket';
 import api from '@/lib/api';
 
 interface ProctoringNotice {
@@ -70,6 +72,7 @@ export default function ExamAttemptPage() {
   const [streamReady, setStreamReady] = useState(false);
   const [aiActive, setAiActive] = useState(false);
   const [activeToast, setActiveToast] = useState<ProctoringNotice | null>(null);
+  const [proctorWarning, setProctorWarning] = useState<{ message: string; timestamp: string } | null>(null);
   const [notices, setNotices] = useState<ProctoringNotice[]>([]);
   const [runningCode, setRunningCode] = useState(false);
   const [codeRunResults, setCodeRunResults] = useState<Record<string, any>>({});
@@ -131,6 +134,40 @@ export default function ExamAttemptPage() {
     },
     [attemptId, captureSnapshot, submitting]
   );
+
+  // Live Proctor-to-Candidate Socket.IO connection
+  useEffect(() => {
+    if (!attemptId) return;
+    let socket: any = null;
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
+      if (!token) return;
+      socket = io(getSocketURL(), {
+        auth: { token },
+        transports: ['polling', 'websocket'],
+        reconnectionAttempts: 5,
+      });
+      socket.on('proctor:warning', (data: { message?: string; timestamp?: string }) => {
+        const msgText = String(data?.message || '').trim();
+        if (!msgText) return;
+        const ts = data.timestamp ? new Date(data.timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+        setProctorWarning({ message: msgText, timestamp: ts });
+        setNotices((prev) => [
+          {
+            id: `PROCTOR_${Date.now()}`,
+            type: 'LIVE_PROCTOR_WARNING',
+            reason: msgText,
+            timestamp: ts,
+            capturedImage: false,
+          },
+          ...prev,
+        ].slice(0, 15));
+      });
+    } catch {}
+    return () => {
+      socket?.disconnect?.();
+    };
+  }, [attemptId]);
 
   // Auto-hide toast after 6 seconds
   useEffect(() => {
@@ -762,17 +799,54 @@ export default function ExamAttemptPage() {
 
             {secondsLeft !== null && (
               <div className="flex items-center gap-2 pl-1">
-                <span className="font-mono text-sm font-extrabold text-neutral-950 tabular-nums">
+                <span
+                  className={`font-mono text-sm font-extrabold tabular-nums ${
+                    secondsLeft < 120
+                      ? 'text-rose-600 animate-pulse'
+                      : secondsLeft < 600
+                        ? 'text-amber-700'
+                        : 'text-neutral-950'
+                  }`}
+                >
                   {formatTime(secondsLeft)}
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                  Time Left
+                <span
+                  className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${
+                    secondsLeft < 120
+                      ? 'bg-rose-50 text-rose-700 border-rose-300 animate-pulse'
+                      : secondsLeft < 600
+                        ? 'bg-amber-50 text-amber-800 border-amber-300'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  }`}
+                >
+                  {secondsLeft < 120 ? 'Final 2 Min' : secondsLeft < 600 ? '< 10 Min Left' : 'Time Left'}
                 </span>
               </div>
             )}
           </div>
         </div>
       </header>
+
+      {/* Live Proctor-to-Candidate Warning Banner */}
+      {proctorWarning && (
+        <div className="bg-rose-600 text-white px-6 py-2.5 shadow-sm">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 text-xs">
+            <div className="flex items-center gap-2.5">
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <span>
+                <strong>Live Proctor Warning ({proctorWarning.timestamp}):</strong> {proctorWarning.message}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setProctorWarning(null)}
+              className="font-bold underline shrink-0 cursor-pointer"
+            >
+              Acknowledge
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Non-blocking Candidate Proctoring Notification Banner */}
       {activeToast && (

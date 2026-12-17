@@ -257,6 +257,17 @@ export const getAttemptResult = async (req: AuthRequest, res: Response, next: Ne
 
     const formatOptionLabel = (val: any, options: any[]) => {
       if (val === undefined || val === null || val === '') return 'Not answered';
+      if (typeof val === 'object' && !Array.isArray(val)) {
+        if ('code' in val) {
+          const codeStr = String(val.code || '').trim();
+          return codeStr ? `[${val.language || 'code'}] ${codeStr}` : 'Not answered';
+        }
+        if ('testCases' in val) {
+          const count = Array.isArray(val.testCases) ? val.testCases.length : 0;
+          return `Coding (${val.language || 'javascript'}, ${count} test case${count === 1 ? '' : 's'})`;
+        }
+        return JSON.stringify(val);
+      }
       const optList = Array.isArray(options) ? options : [];
       const resolveSingle = (v: any) => {
         const key = String(v);

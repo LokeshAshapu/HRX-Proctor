@@ -79,18 +79,31 @@ export function checkRequiredLogic(
   const missing: string[] = [];
   for (const rule of rules) {
     let matched = false;
-    if (rule === 'loop' || rule === 'loops') {
+    if (rule === 'loop' || rule === 'loops' || rule === 'for-loop' || rule === 'while-loop') {
       matched =
         language === 'python'
           ? /\b(for|while)\b/.test(clean)
           : language === 'javascript' || language === 'typescript'
             ? /\b(for|while|do)\b|\.(forEach|map|reduce|filter)\s*\(/.test(clean)
             : /\b(for|while|do)\b/.test(clean);
-    } else if (rule === 'condition' || rule === 'conditional' || rule === 'if') {
+    } else if (rule === 'if-else' || rule === 'if/else' || rule === 'if else') {
+      matched =
+        language === 'python'
+          ? /\bif\b[\s\S]*\b(?:elif|else)\b/.test(clean)
+          : /\bif\b[\s\S]*\belse\b/.test(clean);
+    } else if (rule === 'condition' || rule === 'conditional' || rule === 'if' || rule === 'branch') {
       matched =
         language === 'python'
           ? /\b(if|elif)\b/.test(clean)
           : /\b(if|switch)\b|\?[^:]+:/.test(clean);
+    } else if (rule === 'modulo' || rule === 'mod' || rule === 'remainder' || rule === '%') {
+      matched = /%|\bmod\b/i.test(clean);
+    } else if (rule === 'ternary') {
+      matched = language === 'python' ? /\bif\b.*\belse\b/.test(clean) : /\?[^:]+:/.test(clean);
+    } else if (rule === 'switch') {
+      matched = language === 'python' ? /\bmatch\b/.test(clean) : /\bswitch\b/.test(clean);
+    } else if (rule === 'try-catch' || rule === 'exception') {
+      matched = language === 'python' ? /\btry\b[\s\S]*\bexcept\b/.test(clean) : /\btry\b[\s\S]*\bcatch\b/.test(clean);
     } else if (rule === 'function' || rule === 'fn') {
       if (language === 'python') {
         matched = /\bdef\s+[a-zA-Z_]\w*\s*\(/.test(clean);
@@ -122,7 +135,9 @@ export function checkRequiredLogic(
     } else if (rule === 'array' || rule === 'list') {
       matched = /\[|\b(?:Array|ArrayList|List|vector|std::vector)\b|\blist\s*\(/.test(clean);
     } else {
-      matched = clean.toLowerCase().includes(rule);
+      const lower = clean.toLowerCase();
+      const parts = rule.split(/[-_\s/]+/).filter(Boolean);
+      matched = lower.includes(rule) || (parts.length > 1 && parts.every((p) => lower.includes(p)));
     }
     if (!matched) missing.push(rule);
   }

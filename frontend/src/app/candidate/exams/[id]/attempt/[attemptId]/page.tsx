@@ -20,6 +20,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
+import CodeSandboxEditor, { CODING_TEMPLATES, CodingLanguage } from '@/components/CodeSandboxEditor';
 import api from '@/lib/api';
 
 interface ProctoringNotice {
@@ -979,9 +980,16 @@ export default function ExamAttemptPage() {
                           code:
                             typeof answers[currentQId] === 'string' && answers[currentQId]
                               ? answers[currentQId]
-                              : currentQ.explanation || '',
+                              : currentQ.explanation || CODING_TEMPLATES[defaultLang as CodingLanguage] || '',
                         };
                   const runRes = codeRunResults[currentQId];
+                  const activeLang = (
+                    ['javascript', 'typescript', 'python', 'java', 'c', 'cpp'].includes(
+                      String(ansObj.language || '').toLowerCase()
+                    )
+                      ? String(ansObj.language).toLowerCase()
+                      : 'javascript'
+                  ) as CodingLanguage;
                   return (
                     <div className="space-y-3 pt-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -989,15 +997,21 @@ export default function ExamAttemptPage() {
                           <Terminal className="w-4 h-4 text-[#0072B1]" />
                           <span className="text-xs font-bold text-neutral-700">Language:</span>
                           <select
-                            value={ansObj.language || 'javascript'}
-                            onChange={(e) =>
+                            value={activeLang}
+                            onChange={(e) => {
+                              const nextLang = e.target.value as CodingLanguage;
+                              const currentCode = String(ansObj.code || '');
+                              const isDefaultOrEmpty =
+                                !currentCode.trim() ||
+                                Object.values(CODING_TEMPLATES).some((t) => t.trim() === currentCode.trim());
+                              const nextCode = isDefaultOrEmpty ? CODING_TEMPLATES[nextLang] : currentCode;
                               saveAnswer(
                                 currentQId,
-                                { language: e.target.value, code: ansObj.code || '' },
+                                { language: nextLang, code: nextCode },
                                 undefined,
                                 200
-                              )
-                            }
+                              );
+                            }}
                             className="px-2.5 py-1 text-xs font-semibold border border-neutral-200 rounded-lg bg-white text-neutral-900"
                           >
                             <option value="javascript">JavaScript (Node.js)</option>
@@ -1012,7 +1026,7 @@ export default function ExamAttemptPage() {
                           type="button"
                           disabled={runningCode}
                           onClick={() =>
-                            handleRunCode(currentQId, ansObj.language || 'javascript', ansObj.code || '')
+                            handleRunCode(currentQId, activeLang, ansObj.code || '')
                           }
                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0072B1] hover:bg-[#005A8D] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
                         >
@@ -1021,39 +1035,18 @@ export default function ExamAttemptPage() {
                         </button>
                       </div>
 
-                      <textarea
-                        rows={11}
-                        spellCheck={false}
+                      <CodeSandboxEditor
+                        language={activeLang}
                         value={ansObj.code ?? ''}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Tab') {
-                            e.preventDefault();
-                            const el = e.currentTarget;
-                            const start = el.selectionStart;
-                            const end = el.selectionEnd;
-                            const val = el.value;
-                            const updated = `${val.slice(0, start)}  ${val.slice(end)}`;
-                            saveAnswer(
-                              currentQId,
-                              { language: ansObj.language || 'javascript', code: updated },
-                              undefined,
-                              500
-                            );
-                            requestAnimationFrame(() => {
-                              el.selectionStart = el.selectionEnd = start + 2;
-                            });
-                          }
-                        }}
-                        onChange={(e) =>
+                        height="340px"
+                        onChange={(val) =>
                           saveAnswer(
                             currentQId,
-                            { language: ansObj.language || 'javascript', code: e.target.value },
+                            { language: activeLang, code: val },
                             undefined,
                             500
                           )
                         }
-                        placeholder="Write your code here (read from stdin, print to stdout)..."
-                        className="w-full px-4 py-3 text-xs font-mono leading-relaxed border border-neutral-800 rounded-xl bg-neutral-950 text-emerald-300 focus:outline-none focus:ring-2 focus:ring-[#0072B1]/40"
                       />
 
                       {runRes && (

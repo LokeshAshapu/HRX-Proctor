@@ -14,6 +14,7 @@ import {
   Users,
   Sparkles,
 } from 'lucide-react';
+import CodeSandboxEditor, { CODING_TEMPLATES, CodingLanguage } from '@/components/CodeSandboxEditor';
 import api from '@/lib/api';
 
 interface QuestionOption {
@@ -494,17 +495,9 @@ export default function ExamQuestionsPage() {
                         <select
                           value={codingLanguage}
                           onChange={(e) => {
-                            const lang = e.target.value as 'javascript' | 'typescript' | 'python' | 'java' | 'c' | 'cpp';
+                            const lang = e.target.value as CodingLanguage;
                             setCodingLanguage(lang);
-                            const templates: Record<string, string> = {
-                              javascript: '// Read input from stdin and print output\nconst fs = require("fs");\nconst input = fs.readFileSync(0, "utf8").trim();\n',
-                              typescript: '// Read input from stdin and print output\nconst fs = require("fs");\nconst input: string = fs.readFileSync(0, "utf8").trim();\n',
-                              python: '# Read input from stdin and print output\nimport sys\ndata = sys.stdin.read().strip()\n',
-                              java: 'import java.util.*;\n\npublic class Main {\n  public static void main(String[] args) {\n    Scanner sc = new Scanner(System.in);\n    // Write your solution here\n  }\n}\n',
-                              c: '#include <stdio.h>\n\nint main() {\n  // Write your solution here\n  return 0;\n}\n',
-                              cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n  // Write your solution here\n  return 0;\n}\n',
-                            };
-                            setCodingStarterCode(templates[lang] || '');
+                            setCodingStarterCode(CODING_TEMPLATES[lang] || '');
                           }}
                           className="w-full px-3 py-1.5 text-xs border border-neutral-200 rounded-lg bg-white text-neutral-900"
                         >
@@ -546,11 +539,11 @@ export default function ExamQuestionsPage() {
                         <label className="block text-[11px] font-semibold text-neutral-700 mb-1">
                           Starter Code (shown to candidate)
                         </label>
-                        <textarea
-                          rows={3}
+                        <CodeSandboxEditor
+                          language={codingLanguage}
                           value={codingStarterCode}
-                          onChange={(e) => setCodingStarterCode(e.target.value)}
-                          className="w-full px-3 py-2 text-xs font-mono border border-neutral-200 rounded-lg bg-neutral-950 text-emerald-300"
+                          height="180px"
+                          onChange={(val) => setCodingStarterCode(val)}
                         />
                       </div>
                       <div className="space-y-2">

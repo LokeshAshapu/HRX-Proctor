@@ -1762,15 +1762,38 @@ export default function CandidateExamRecordsPage() {
                     type="text"
                     value={proctorWarningInput}
                     onChange={(e) => setProctorWarningInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const msg = proctorWarningInput.trim();
+                        if (!msg || !selectedCandidate) return;
+                        if (!socketRef.current?.connected) {
+                          setWarningSentMsg('Live socket disconnected. Please refresh.');
+                          return;
+                        }
+                        socketRef.current.emit('proctor:warn_candidate', {
+                          candidateId: selectedCandidate.id,
+                          message: msg,
+                        });
+                        setProctorWarningInput('');
+                        setWarningSentMsg('Warning sent to candidate screen.');
+                        setTimeout(() => setWarningSentMsg(null), 3500);
+                      }
+                    }}
                     placeholder="e.g. Please face the camera directly..."
                     className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-amber-200 rounded-xl text-neutral-900 focus:outline-none focus:border-[#0072B1]"
                   />
                   <button
                     type="button"
+                    disabled={!proctorWarningInput.trim()}
                     onClick={() => {
                       const msg = proctorWarningInput.trim();
                       if (!msg || !selectedCandidate) return;
-                      socketRef.current?.emit('proctor:warn_candidate', {
+                      if (!socketRef.current?.connected) {
+                        setWarningSentMsg('Live socket disconnected. Please refresh.');
+                        return;
+                      }
+                      socketRef.current.emit('proctor:warn_candidate', {
                         candidateId: selectedCandidate.id,
                         message: msg,
                       });
@@ -1778,7 +1801,7 @@ export default function CandidateExamRecordsPage() {
                       setWarningSentMsg('Warning sent to candidate screen.');
                       setTimeout(() => setWarningSentMsg(null), 3500);
                     }}
-                    className="px-3.5 py-2 rounded-xl bg-[#0072B1] hover:bg-[#005A8D] text-white text-xs font-bold transition cursor-pointer shrink-0"
+                    className="px-3.5 py-2 rounded-xl bg-[#0072B1] hover:bg-[#005A8D] text-white text-xs font-bold transition cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Send
                   </button>
